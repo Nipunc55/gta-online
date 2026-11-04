@@ -107,6 +107,7 @@ export class MissionManager {
     });
 
     this.game.events.on('player:wasted', () => {
+      if (this.game.gameMode === 'multiplayer') return;
       if (this.activeMission && this.activeMission.stage === 'active') {
         const failedIdx = this.currentMissionIndex;
         this.activeMission.fail('WASTED');
@@ -201,7 +202,23 @@ export class MissionManager {
   }
 
   startStoryFromBeginning() {
+    if (this.game.gameMode === 'multiplayer') return;
     this.startMission(0);
+  }
+
+  stopAllMissions() {
+    if (this.nextChainTimeout) {
+      clearTimeout(this.nextChainTimeout);
+      this.nextChainTimeout = null;
+    }
+    if (this.activeMission) {
+      this.activeMission.cleanup();
+      this.activeMission = null;
+    }
+    if (this.objBoxEl) this.objBoxEl.classList.add('mission-hidden');
+    if (this.commsBoxEl) this.commsBoxEl.classList.add('comms-hidden');
+    if (this.bannerEl) this.bannerEl.classList.add('banner-hidden');
+    this.marker.hide();
   }
 
   startMission(index) {
@@ -285,13 +302,7 @@ export class MissionManager {
     return null;
   }
 
-  update(dt) {
-    // 1. Hotkey [M] to cycle / launch story & side missions anytime
-    if (this.game.input.wasKeyJustPressed('KeyM')) {
-      this.cycleMission();
-    }
-
-    // 2. Update Pay'n'Spray Auto Shop (Block [1, 2], x = -225, z = -163.5)
+  updatePayNSpray(dt) {
     if (this.payNSprayCooldown > 0) this.payNSprayCooldown -= dt;
     const pPos = this.game.player.position;
     const distPNS = Math.hypot(pPos.x - -225.0, pPos.z - -163.5);
@@ -306,6 +317,21 @@ export class MissionManager {
         this.game.audio.play('carChirp', 1.0);
         this.game.hud.showActionPrompt("PAY 'N' SPRAY: VEHICLE REPAIRED & WANTED LEVEL CLEARED!");
       }
+    }
+  }
+
+  update(dt) {
+    // Pay'n'Spray Auto Shop works in both Story and Multiplayer
+    this.updatePayNSpray(dt);
+
+    // Multiplayer mode has no story missions or cutscenes
+    if (this.game.gameMode === 'multiplayer') {
+      return;
+    }
+
+    // 1. Hotkey [M] to cycle / launch story & side missions anytime (Story Mode only)
+    if (this.game.input.wasKeyJustPressed('KeyM')) {
+      this.cycleMission();
     }
 
     // 3. Update active mission & timer readout

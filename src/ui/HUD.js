@@ -27,6 +27,27 @@ export class HUD {
 
     this.stars = document.querySelectorAll('.wanted-star');
     this.playerMarker = document.getElementById('radar-player-marker');
+
+    this.mpOnlineText = document.getElementById('mp-online-text');
+    this.mpCallsignTag = document.getElementById('mp-callsign-tag');
+    this.mpFeed = document.getElementById('mp-feed');
+  }
+
+  pushMultiplayerFeed(htmlText, borderColor = '#00e5ff') {
+    if (!this.mpFeed) return;
+    const item = document.createElement('div');
+    item.className = 'mp-feed-item';
+    item.style.borderLeftColor = borderColor;
+    item.innerHTML = htmlText;
+    this.mpFeed.appendChild(item);
+
+    while (this.mpFeed.children.length > 5) {
+      this.mpFeed.removeChild(this.mpFeed.firstChild);
+    }
+
+    setTimeout(() => {
+      if (item.parentNode) item.parentNode.removeChild(item);
+    }, 5500);
   }
 
   showActionPrompt(text) {
@@ -42,7 +63,30 @@ export class HUD {
     }
   }
 
-  update(playerPos, playerRotationY, cameraYaw, trafficCars, policeCars, pedestrians = [], skyAndLighting = null, activeWaypoint = null) {
+  update(
+    playerPos,
+    playerRotationY,
+    cameraYaw,
+    trafficCars,
+    policeCars,
+    pedestrians = [],
+    skyAndLighting = null,
+    activeWaypoint = null,
+    network = null,
+    remotePlayers = []
+  ) {
+    // 0. Multiplayer status badge
+    if (network && this.mpOnlineText) {
+      const totalPlayers = 1 + remotePlayers.length;
+      const ping = network.getAveragePing();
+      const pingStr = remotePlayers.length > 0 ? ` • ${ping}ms` : '';
+      this.mpOnlineText.innerText = `ONLINE • ${totalPlayers} ${totalPlayers === 1 ? 'PLAYER' : 'PLAYERS'}${pingStr}`;
+      if (this.mpCallsignTag) {
+        this.mpCallsignTag.innerText = `YOU: ${network.callsign}`;
+        this.mpCallsignTag.style.color = network.palette.css;
+      }
+    }
+
     // 1. Vitals & Cash
     if (this.healthFill) {
       this.healthFill.style.width = `${(this.player.health / this.player.maxHealth) * 100}%`;
@@ -112,10 +156,10 @@ export class HUD {
       const deg = (cameraYaw - playerRotationY) * (180 / Math.PI);
       this.playerMarker.style.transform = `translate(-50%, -50%) rotate(${deg}deg)`;
     }
-    this.renderRadar(playerPos, cameraYaw, trafficCars, policeCars, pedestrians, activeWaypoint);
+    this.renderRadar(playerPos, cameraYaw, trafficCars, policeCars, pedestrians, activeWaypoint, remotePlayers);
   }
 
-  renderRadar(playerPos, cameraYaw, trafficCars, policeCars, pedestrians, activeWaypoint = null) {
+  renderRadar(playerPos, cameraYaw, trafficCars, policeCars, pedestrians, activeWaypoint = null, remotePlayers = []) {
     if (!this.radarCtx) return;
     const ctx = this.radarCtx;
     const size = 200;
@@ -242,6 +286,32 @@ export class HUD {
       ctx.arc(bx, bz, pulse, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Draw Remote Multiplayer Player Blips (clamped to radar edge if far away so players can find each other)
+    if (remotePlayers && remotePlayers.length > 0) {
+      ctx.save();
+      ctx.translate(center, center);
+      ctx.rotate(cameraYaw);
+
+      for (const rp of remotePlayers) {
+        const dx = (rp.position.x - playerPos.x) * scale;
+        const dz = (rp.position.z - playerPos.z) * scale;
+        const dist = Math.hypot(dx, dz);
+        const maxR = center - 11;
+        const bx = dist > maxR ? (dx / dist) * maxR : dx;
+        const bz = dist > maxR ? (dz / dist) * maxR : dz;
+
+        ctx.fillStyle = rp.colorCss || '#00e5ff';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(bx, bz, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
 
       ctx.restore();
     }

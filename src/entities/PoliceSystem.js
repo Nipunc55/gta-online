@@ -23,24 +23,38 @@ export class PoliceSystem {
     this.crimePoints = 0;
     this.evasionTimer = 0;
     this.isEvading = false;
+    this.dispatchDelayTimer = 0;
+    this.reinforceCooldown = 0;
+    this.timeSinceLastCrime = 0;
 
     this.policeCars = [];
     this.cruiserMeta = new Map(); // cruiser -> { path, nextRebuild, dismounted, stuckTimer, reverseSteer, roleIndex }
   }
 
+  getMaxCruisersForStars() {
+    if (this.wantedLevel <= 0) return 0;
+    if (this.wantedLevel <= 2) return 1;
+    if (this.wantedLevel <= 4) return 2;
+    return 3;
+  }
+
   addCrime(points = 1) {
     this.crimePoints += points;
     this.evasionTimer = 0;
+    this.timeSinceLastCrime = 0;
     this.isEvading = false;
 
     const prev = this.wantedLevel;
-    if (this.crimePoints >= 22) this.wantedLevel = 5;
-    else if (this.crimePoints >= 14) this.wantedLevel = 4;
-    else if (this.crimePoints >= 8) this.wantedLevel = 3;
-    else if (this.crimePoints >= 3) this.wantedLevel = 2;
-    else if (this.crimePoints >= 1) this.wantedLevel = 1;
+    if (this.crimePoints >= 45) this.wantedLevel = 5;
+    else if (this.crimePoints >= 30) this.wantedLevel = 4;
+    else if (this.crimePoints >= 18) this.wantedLevel = 3;
+    else if (this.crimePoints >= 9) this.wantedLevel = 2;
+    else if (this.crimePoints >= 3) this.wantedLevel = 1;
 
-    if (this.wantedLevel > prev) {
+    if (prev === 0 && this.wantedLevel > 0) {
+      // Give the player a 5.5s grace window before cruisers actually dispatch
+      this.dispatchDelayTimer = 5.5;
+    } else if (this.wantedLevel > prev && this.dispatchDelayTimer <= 0) {
       this.syncPoliceForce();
     }
   }
@@ -49,6 +63,9 @@ export class PoliceSystem {
     this.wantedLevel = 0;
     this.crimePoints = 0;
     this.evasionTimer = 0;
+    this.dispatchDelayTimer = 0;
+    this.reinforceCooldown = 0;
+    this.timeSinceLastCrime = 0;
     this.isEvading = false;
     if (this.audio) this.audio.setSiren(false);
 
@@ -73,12 +90,13 @@ export class PoliceSystem {
   }
 
   syncPoliceForce(nearPos = null) {
-    const desired = Math.min(this.wantedLevel, 4);
+    const desired = this.getMaxCruisersForStars();
     const activeAI = this.policeCars.filter((c) => c.driver === 'police' && !c.isDestroyed).length;
     if (activeAI < desired) {
       for (let i = activeAI; i < desired; i++) {
         this.spawnCruiser(nearPos);
       }
+      this.reinforceCooldown = 14.0;
     }
     if (this.wantedLevel > 0 && this.audio) {
       this.audio.setSiren(true);
@@ -426,9 +444,29 @@ export class PoliceSystem {
     const playerPos = player.position;
 
     if (this.wantedLevel === 0) {
+      // Gently decay minor crime points below 1-star threshold
+      if (this.crimePoints > 0) {
+        this.crimePoints = Math.max(0, this.crimePoints - dt * 0.4);
+      }
       for (let i = 0; i < this.policeCars.length; i++) {
         const c = this.policeCars[i];
         if (c.driver !== 'player') c.stepPhysics(dt, null, effects);
+      }
+      return;
+    }
+
+    this.timeSinceLastCrime += dt;
+    if (this.reinforceCooldown > 0) {
+      this.reinforceCooldown -= dt;
+    }
+
+    // Initial dispatch grace window: let the player react or flee before units spawn
+    if (this.dispatchDelayTimer > 0) {
+      this.dispatchDelayTimer -= dt;
+      this.isEvading = true;
+      if (this.dispatchDelayTimer <= 0) {
+        this.isEvading = false;
+        this.syncPoliceForce(playerPos);
       }
       return;
     }
@@ -445,7 +483,7 @@ export class PoliceSystem {
       }
     }
 
-    // Keep force topped up if cruisers get destroyed, hijacked, or dismounted far away
+    // Keep force topped up only after reinforcement cooldown expires
     const activeCruisers = [];
     for (let i = 0; i < this.policeCars.length; i++) {
       const c = this.policeCars[i];
@@ -453,8 +491,9 @@ export class PoliceSystem {
         activeCruisers.push(c);
       }
     }
-    if (activeCruisers.length < Math.min(this.wantedLevel, 4)) {
+    if (activeCruisers.length < this.getMaxCruisersForStars() && this.reinforceCooldown <= 0) {
       this.spawnCruiser(playerPos);
+      this.reinforceCooldown = 14.0;
     }
 
     // Sort active cruisers by distance to player so closest gets role 0 (TAIL/LEAD),
@@ -607,8 +646,8 @@ export class PoliceSystem {
       const angleDiff = wrapAngle(desiredYaw - cruiser.rotationY);
       let steer = clamp(angleDiff * 1.85 + avoidance.steerAdjust, -1, 1);
 
-      // Wanted-level speed ceiling & cornering speed modulation
-      const starSpeedScale = this.wantedLevel === 1 ? 0.78 : (this.wantedLevel === 2 ? 0.88 : 1.0);
+      // Wanted-level speed ceiling & cornering speed modulation (toned down so player can outrun cruisers)
+      const starSpeedScale = this.wantedLevel === 1 ? 0.68 : (this.wantedLevel === 2 ? 0.76 : 0.85);
       let targetSpeed = cruiser.spec.maxSpeed * starSpeedScale;
 
       // Slow down smoothly for sharp intersection turns
@@ -686,13 +725,13 @@ export class PoliceSystem {
       this.audio.setSirenVolume(clamp(1.1 - minDist / 120, 0.08, 1.0));
     }
 
-    // Evasion check: if no cruiser or officer is within 62m
-    if (minDist > 62) {
+    // Evasion check: if no cruiser or officer is within 48m OR chase has gone 35s without new crimes
+    if (minDist > 48 || this.timeSinceLastCrime > 35) {
       this.isEvading = true;
       this.evasionTimer += dt;
-      if (this.evasionTimer >= 10.0) {
+      if (this.evasionTimer >= 6.5) {
         this.wantedLevel = Math.max(0, this.wantedLevel - 1);
-        this.crimePoints = Math.max(0, this.crimePoints - 5);
+        this.crimePoints = Math.max(0, this.crimePoints - 10);
         this.evasionTimer = 0;
         if (this.wantedLevel === 0) {
           this.clearPolice();

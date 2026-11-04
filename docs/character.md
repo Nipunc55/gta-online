@@ -5,33 +5,42 @@ The Character and Player system handles the humanoid representation, camera-rela
 
 ## Source Files
 - Implementation: [`src/entities/Player.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/Player.js)
-- Shared Rig & Animation: [`src/entities/HumanoidModel.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/HumanoidModel.js)
+- Version Switcher & Dispatcher: [`src/entities/HumanoidModel.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/HumanoidModel.js) (`HUMANOID_VERSION = 2` default, `1` fallback)
+- Upgraded Sculpted Low-Poly Rig (V2): [`src/entities/HumanoidModelV2.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/HumanoidModelV2.js)
+- Legacy Boxy Rig (V1): [`src/entities/HumanoidModelV1.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/HumanoidModelV1.js)
 - Controller & Inputs: [`src/core/InputManager.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/InputManager.js), [`src/core/CameraController.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/CameraController.js)
 
 ---
 
 ## Architecture & Rig Specifications
 
-### 1. Humanoid Skeletal Hierarchy
-Humanoids are low-poly procedural composite hierarchies built without external GLTF/FBX models.
+### 1. Humanoid Skeletal Hierarchy (V2 Sculpted Low-Poly)
+Humanoids are procedural composite hierarchies (~580–720 triangles in V2) built with 8-sided lofted octagonal `BufferGeometry` primitives without external GLTF/FBX models. To revert to the legacy 9-cube rig (`V1`), set `HUMANOID_VERSION = 1` in [`src/entities/HumanoidModel.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/HumanoidModel.js).
 ```
 root (THREE.Group)
-├── torso (Mesh, pivot at y = 1.12)
-│   ├── hips (Mesh, y = -0.32)
-│   ├── head (Mesh, y = 0.46)
-│   │   ├── hair / cap (Mesh, y = 0.14)
-│   │   └── glasses (Mesh, optional)
-│   ├── leftArm (Group, pivot at x = -0.31, y = 0.22)
-│   │   └── armMesh (Mesh)
-│   └── rightArm (Group, pivot at x = 0.31, y = 0.22)
-│       ├── armMesh (Mesh)
-│       └── weaponSocket (Group, position [0, -0.50, -0.06])
-├── leftLeg (Group, pivot at x = -0.13, y = 0.76)
-│   ├── legMesh (Mesh)
-│   └── shoeMesh (Mesh)
-└── rightLeg (Group, pivot at x = 0.13, y = 0.76)
-    ├── legMesh (Mesh)
-    └── shoeMesh (Mesh)
+├── torso (Lofted V-taper Mesh, pivot at y = 1.12)
+│   ├── collar, jacketShell / vest, innerShirtPanel
+│   ├── hips (Lofted Pelvis Mesh, y = -0.31) -> belt, buckle, holster (police)
+│   ├── neck (Mesh, y = 0.34)
+│   ├── head (Sculpted Jaw/Cranium Mesh, y = 0.48)
+│   │   ├── nose, leftEar, rightEar, leftEye, rightEye, leftBrow, rightBrow
+│   │   ├── hairBack + hairCrop / hairSwept / hairAfro / policeCapCrown + visor
+│   │   └── glassesGroup (dual-lens frame + temples, optional)
+│   ├── leftArm (Group, shoulder pivot at x = -0.295, y = 0.21)
+│   │   ├── leftSleeve + leftUpperArm
+│   │   └── leftForearm (Group, elbow pivot at y = -0.26)
+│   │       └── leftForearmMesh, watchBand, leftHand + leftThumb
+│   └── rightArm (Group, shoulder pivot at x = 0.295, y = 0.21)
+│       ├── rightSleeve + rightUpperArm
+│       └── rightForearm (Group, elbow pivot at y = -0.26)
+│           ├── rightForearmMesh, rightHand + rightThumb
+│           └── weaponSocket (Group, position [0, -0.24, -0.055])
+├── leftLeg (Group, hip pivot at x = -0.115, y = 0.76)
+│   ├── leftThigh
+│   └── leftShin (Group, knee pivot at y = -0.34) -> leftCalf, leftShoe, leftSole
+└── rightLeg (Group, hip pivot at x = 0.115, y = 0.76)
+    ├── rightThigh
+    └── rightShin (Group, knee pivot at y = -0.34) -> rightCalf, rightShoe, rightSole
 ```
 
 ### 2. Forward Axis & Rotation Convention

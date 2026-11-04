@@ -11,16 +11,16 @@ export class SkyAndLighting {
     this.scene = scene;
     this.time = 0;
 
-    // Start at 17:12 (late afternoon approaching sunset & night so player sees transition quickly)
-    this.timeOfDay = 17.2; // 0..24 hours
-    this.dayDuration = 360; // 360 seconds (6 minutes) for a smooth, relaxed full 24h cycle
+    // Start at 13:30 (sunny early afternoon) with a slow, natural 20-minute 24h cycle
+    this.timeOfDay = 13.5; // 0..24 hours
+    this.dayDuration = 1200; // 1200 seconds (20 minutes) for a full 24h cycle
     this.isNight = false;
     this.nightFactor = 0;   // 0 = full day, 1 = full night
 
     // Periodic weather state machine
     this.weatherIndex = 0;
     this.weather = WEATHER_STATES[0]; // 'CLEAR' | 'OVERCAST' | 'RAIN'
-    this.weatherTimer = 65;
+    this.weatherTimer = 180;
     this.rainIntensity = 0;
     this.overcastFactor = 0;
 
@@ -100,6 +100,10 @@ export class SkyAndLighting {
       depthWrite: false
     });
     this.skyDome = new THREE.Mesh(skyGeo, skyMat);
+    // Draw first: dome has depthWrite=false, so drawing it before everything else
+    // guarantees distant geometry (mountains beyond its 900m radius) is never painted over.
+    this.skyDome.renderOrder = -10;
+    this.skyDome.frustumCulled = false;
     this.scene.add(this.skyDome);
   }
 
@@ -129,7 +133,8 @@ export class SkyAndLighting {
   }
 
   initOcean() {
-    const geo = new THREE.PlaneGeometry(2200, 2200, 80, 80);
+    // Large enough that its edge is never visible inside the camera far plane
+    const geo = new THREE.PlaneGeometry(3600, 3600, 130, 130);
     geo.rotateX(-Math.PI / 2);
     this.oceanMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -261,7 +266,7 @@ export class SkyAndLighting {
       if (this.weatherTimer <= 0) {
         this.weatherIndex = (this.weatherIndex + 1) % WEATHER_STATES.length;
         this.weather = WEATHER_STATES[this.weatherIndex];
-        this.weatherTimer = this.weather === 'CLEAR' ? 75 : (this.weather === 'OVERCAST' ? 45 : 50);
+        this.weatherTimer = this.weather === 'CLEAR' ? 210 : (this.weather === 'OVERCAST' ? 95 : 85);
       }
     }
 

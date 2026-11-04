@@ -20,7 +20,35 @@ export class PedestrianSystem {
 
     this.pedestrians = [];
     this.pickups = []; // floating cash bundles { mesh, position, amount, ttl }
+    this.isMultiplayer = false;
     this.spawnInitial(44);
+  }
+
+  /**
+   * Toggle Multiplayer Freemode NPC rules:
+   * - Greatly reduces ambient street gang population (~5% vs ~20% in story mode)
+   * - Calms ambient gang members so they flee ambient gunfire instead of swarm-shooting players
+   * - Only retaliate if directly injured by the player
+   */
+  setMultiplayerMode(enabled) {
+    this.isMultiplayer = enabled;
+    let gangCounter = 0;
+    for (const p of this.pedestrians) {
+      if (p.isMissionActor || p.role === 'police') continue;
+      if (enabled && p.role === 'gang') {
+        gangCounter++;
+        // Keep only 1 in 4 ambient gang NPCs in multiplayer; calm all of them out of combat
+        if (p.state === 'COMBAT') p.state = 'WALK';
+        if (gangCounter % 4 !== 0) {
+          p.role = 'civilian';
+          p.health = 75;
+          p.maxHealth = 75;
+          if (p.rig && p.rig.weaponSocket) p.rig.weaponSocket.visible = false;
+        }
+      } else if (!enabled && p.rig && p.rig.weaponSocket) {
+        p.rig.weaponSocket.visible = true;
+      }
+    }
   }
 
   spawnInitial(count) {
@@ -129,7 +157,8 @@ export class PedestrianSystem {
       if (p.state === 'DEAD' || p.state === 'RAGDOLL') continue;
       const d = p.position.distanceTo(origin);
       if (d > radius) continue;
-      if (p.role === 'gang' || p.role === 'police') {
+      // In Multiplayer Freemode, ambient gang members flee gunfire instead of ambushing players
+      if (p.role === 'police' || (p.role === 'gang' && (!this.isMultiplayer || p.isMissionActor))) {
         p.state = 'COMBAT';
         p.stateTimer = 14;
       } else {
@@ -153,10 +182,10 @@ export class PedestrianSystem {
       return true;
     }
 
-    // Surviving NPC reacts
+    // Surviving NPC reacts (in Multiplayer, gang retaliation is briefer so fights don't drag out)
     if (ped.role === 'gang' || ped.role === 'police') {
       ped.state = 'COMBAT';
-      ped.stateTimer = 16;
+      ped.stateTimer = this.isMultiplayer && ped.role === 'gang' ? 7 : 16;
     } else {
       ped.state = 'FLEE';
       ped.stateTimer = 10;
@@ -391,7 +420,8 @@ export class PedestrianSystem {
           }
           p.shootCooldown -= dt;
           if (p.shootCooldown <= 0 && dist < 34) {
-            p.shootCooldown = (p.role === 'police' ? 0.85 : 1.1) + Math.random() * 0.5;
+            const isMpGang = this.isMultiplayer && p.role === 'gang';
+            p.shootCooldown = (p.role === 'police' ? 0.85 : (isMpGang ? 1.85 : 1.1)) + Math.random() * 0.5;
             const hasLOS = !this.colliders || this.colliders.hasLineOfSight(
               p.position.x, p.position.y + 1.35, p.position.z,
               playerPos.x, playerPos.y + 1.2, playerPos.z
@@ -407,13 +437,14 @@ export class PedestrianSystem {
                   playerPos.z + (Math.random() - 0.5) * 1.1
                 ));
               }
-              // Hit probability decreases with distance and speed
-              const hitChance = clamp(0.62 - dist * 0.012, 0.18, 0.58);
+              // Hit probability decreases with distance and speed (lower for MP street gang NPCs)
+              const baseAcc = isMpGang ? 0.32 : 0.62;
+              const hitChance = clamp(baseAcc - dist * 0.012, 0.12, isMpGang ? 0.28 : 0.58);
               if (Math.random() < hitChance) {
                 if (player.inVehicle && player.currentVehicle) {
-                  player.currentVehicle.takeDamage(8, effects);
+                  player.currentVehicle.takeDamage(isMpGang ? 4 : 8, effects);
                 } else {
-                  player.takeDamage(p.role === 'police' ? 7 : 6, p.role);
+                  player.takeDamage(p.role === 'police' ? 7 : (isMpGang ? 3 : 6), p.role);
                 }
               }
             }

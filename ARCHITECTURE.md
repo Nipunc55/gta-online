@@ -23,9 +23,13 @@ src/
 │   ├── Props.js                 # InstancedMesh street furniture & vegetation (lamps, traffic lights, palms, trees, hydrants, fountains)
 │   ├── CityGenerator.js         # Generates ground, road markings, skyscrapers, midtown storefronts, houses, parks, police HQ, hospital, Ammu-Nation
 │   ├── SkyAndLighting.js        # Day/night cycle, sky dome + stars, sun/moon light, weather & rain, animated ocean shader
+│   ├── SkylineBeacons.js        # Blinking red aviation beacons on downtown spires/roof corners (1 THREE.Points draw call, GPU blink)
+│   ├── DistantMountains.js      # Low-poly N/E horizon hill range at r=720–1080m (1 draw call, fogged Lambert, no shadows)
 │   └── LightBeamMaterial.js     # Soft volumetric light-beam shader (street lamps & headlights)
 ├── entities/
-│   ├── HumanoidModel.js         # Shared articulated low-poly character rig + walk/sprint/aim/punch animations
+│   ├── HumanoidModel.js         # Version switcher (HUMANOID_VERSION = 2 | 1) for character rig & animations
+│   ├── HumanoidModelV2.js       # Upgraded ~600-tri sculpted low-poly humanoid (elbows, knees, facial features, outfits)
+│   ├── HumanoidModelV1.js       # Legacy ~108-tri boxy 9-cube humanoid (fallback)
 │   ├── Player.js                # On-foot movement, sprint stamina, jump/curb physics, health/armor/cash, vehicle entry/exit
 │   ├── VehicleModels.js         # 5 distinct low-poly vehicle classes (Sport, Sedan, SUV, Pickup, Police Interceptor)
 │   ├── Vehicle.js               # 2D velocity-vector physics (forward + lateral slip), handbrake drifting, 5-speed gears, vehicle-to-vehicle collisions, damage & explosions
@@ -33,8 +37,11 @@ src/
 │   ├── PedestrianSystem.js      # Sidewalk-walking civilians, armed gang NPCs, police officers, ragdoll vehicle impacts, cash drops
 │   └── PoliceSystem.js          # 5-star wanted level, BFS road-pathfinding cruisers, dismounting foot officers, line-of-sight evasion
 ├── combat/
-│   ├── WeaponSystem.js          # 5 weapons (Fists, Pistol, Micro SMG, Pump Shotgun, Carbine Rifle), magazines & reload [R], spread, recoil, occluded raycasting
+│   ├── WeaponSystem.js          # 5 weapons (Fists, Pistol, Micro SMG, Pump Shotgun, Carbine Rifle), magazines & reload [R], spread, recoil, occluded raycasting + PvP hit detection
 │   └── ImpactEffects.js         # Sparks, blood splatter, bullet tracers, drift/damage smoke, vehicle explosion fireballs
+├── network/
+│   ├── NetworkManager.js        # Zero-login per-session WebRTC P2P (Trystero) + local BroadcastChannel 20Hz state sync, RTT ping & event RPCs
+│   └── RemotePlayerManager.js   # Remote player humanoids, 3D overhead nameplates/health bars, synced vehicles & 60 FPS velocity dead-reckoning
 ├── missions/
 │   ├── Mission.js               # Base mission lifecycle class (stages, objectives, waypoints, timers, rewards)
 │   ├── MissionManager.js        # Story progression coordinator, live encrypted comms banner, Mission Passed fanfare & Pay'n'Spray

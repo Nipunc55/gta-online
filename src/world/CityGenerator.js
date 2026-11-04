@@ -168,6 +168,8 @@ export class CityGenerator {
     this.policeSpots = [];
     this.zones = {};
     this.buildingMeshes = [];
+    this.beaconSpots = []; // {x,y,z,group} aviation obstruction lights (see SkylineBeacons)
+    this._beaconGroup = 0;
 
     const { map, emissiveMap } = makeWindowTextures();
     this.windowTex = map;
@@ -202,6 +204,22 @@ export class CityGenerator {
     m.receiveShadow = true;
     this.scene.add(m);
     return m;
+  }
+
+  /** Register aviation beacons: optional spire tip + 4 roof corners (if tall enough). */
+  addBeacons(cx, cz, w, d, roofY, tipY = null) {
+    const g = this._beaconGroup++;
+    if (tipY !== null) this.beaconSpots.push({ x: cx, y: tipY, z: cz, group: g });
+    const hx = w / 2 - 0.5, hz = d / 2 - 0.5;
+    if (roofY - CURB_H > 60) {
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        this.beaconSpots.push({ x: cx + sx * hx, y: roofY + 0.6, z: cz + sz * hz, group: g });
+      }
+    } else if (tipY === null) {
+      // shorter towers: two diagonal corners only
+      this.beaconSpots.push({ x: cx - hx, y: roofY + 0.6, z: cz - hz, group: g });
+      this.beaconSpots.push({ x: cx + hx, y: roofY + 0.6, z: cz + hz, group: g });
+    }
   }
 
   addCollider(cx, cz, w, d, h, y0 = 0, tag = 'building') {
@@ -293,6 +311,115 @@ export class CityGenerator {
     }
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
     this.addMesh(g.build(), mat, false);
+    // Street-level road detail (arrows, manholes, drains) merged into its own single mesh
+    this.buildRoadDetails();
+  }
+
+  // ------------------------------------------------------------ road details
+  /**
+   * Lane turn arrows before every stop line, manhole covers in the lanes and
+   * curb-side storm drain grates. Uses a deterministic hash (NOT this.rng) so the
+   * rest of the procedural city stays identical. One merged mesh, 1 draw call.
+   */
+  buildRoadDetails() {
+    const g = new GeoBuilder();
+    const hash = (x, z) => {
+      const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+      return s - Math.floor(s);
+    };
+    const yArrow = 0.016, yMan = 0.013, yDrain = 0.014;
+    const white = 0xeeeeee;
+
+    // Up-facing flat quad from 4 [x,z] corners (auto-fixes winding)
+    const flat = (pts, y, col) => {
+      let [a, b, c, d] = pts;
+      const cy = (b[1] - a[1]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[1] - a[1]);
+      if (cy < 0) [b, d] = [d, b];
+      g.quad([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]], col);
+    };
+
+    // Lane arrow at lane centre (cx,cz) pointing along (fx,fz). kind: 'S' | 'SL' | 'SR'
+    const arrow = (cx, cz, fx, fz, kind) => {
+      const rx = -fz, rz = fx; // right-hand vector
+      const P = (u, v) => [cx + rx * u + fx * v, cz + rz * u + fz * v];
+      const shape = (uv) => flat(uv.map(([u, v]) => P(u, v)), yArrow, white);
+      // shaft + head (markings are long along travel so they read from the driver's seat)
+      shape([[-0.15, -2.6], [0.15, -2.6], [0.15, 0.4], [-0.15, 0.4]]);
+      shape([[-0.6, 0.4], [0.6, 0.4], [0, 1.9], [0, 1.9]]);
+      if (kind === 'SL' || kind === 'SR') {
+        const s = kind === 'SL' ? -1 : 1;
+        // horizontal branch + sideways head
+        shape([[0.15 * s, -1.25], [1.0 * s, -1.25], [1.0 * s, -0.85], [0.15 * s, -0.85]]);
+        shape([[1.0 * s, -1.65], [1.0 * s, -0.45], [1.8 * s, -1.05], [1.8 * s, -1.05]]);
+      }
+    };
+
+    // Manhole cover: rim octagon + darker lid with two lighter bars
+    const manhole = (x, z) => {
+      const n = 10, R = 0.62, r = 0.5;
+      for (let k = 0; k < n; k++) {
+        const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
+        const o0 = [x + Math.cos(a0) * R, z + Math.sin(a0) * R], o1 = [x + Math.cos(a1) * R, z + Math.sin(a1) * R];
+        const i0 = [x + Math.cos(a0) * r, z + Math.sin(a0) * r], i1 = [x + Math.cos(a1) * r, z + Math.sin(a1) * r];
+        flat([i0, o0, o1, i1], yMan, 0x5b5e63);      // rim ring segment
+        flat([[x, z], i0, i1, i1], yMan, 0x26282c);  // lid wedge
+      }
+      flat([[x - 0.38, z - 0.05], [x + 0.38, z - 0.05], [x + 0.38, z + 0.05], [x - 0.38, z + 0.05]], yMan + 0.001, 0x3c3f44);
+      flat([[x - 0.05, z - 0.38], [x + 0.05, z - 0.38], [x + 0.05, z + 0.38], [x - 0.05, z + 0.38]], yMan + 0.001, 0x3c3f44);
+    };
+
+    // Storm drain grate hugging the curb. along = 'z' for NS roads, 'x' for EW roads
+    const drain = (x, z, along) => {
+      const L = 0.65, W = 0.3; // half sizes (along, across)
+      const box = (du0, du1, dv0, dv1, y, col) => along === 'z'
+        ? flat([[x + dv0, z + du0], [x + dv1, z + du0], [x + dv1, z + du1], [x + dv0, z + du1]], y, col)
+        : flat([[x + du0, z + dv0], [x + du1, z + dv0], [x + du1, z + dv1], [x + du0, z + dv1]], y, col);
+      box(-L - 0.08, L + 0.08, -W - 0.08, W + 0.08, yDrain, 0x55585d); // concrete apron
+      box(-L, L, -W, W, yDrain + 0.001, 0x151618);                     // dark opening
+      for (let k = -2; k <= 2; k++) {                                   // iron slats
+        const u = k * 0.24;
+        box(u - 0.04, u + 0.04, -W, W, yDrain + 0.002, 0x45484d);
+      }
+    };
+
+    const laneIn = 1.9, laneOut = 5.9;          // lane centres from road centreline
+    const curb = ROAD_HALF - 0.45;              // drain centre from road centreline
+    for (let i = 0; i <= GRID; i++) {
+      const r = ROADS[i];
+      for (let j = 0; j < GRID; j++) {
+        const a = ROADS[j] + ROAD_HALF, bEnd = ROADS[j + 1] - ROAD_HALF;
+        const mid = (a + bEnd) / 2;
+
+        // ---- NS road at x = r. Northbound (-Z) uses x > r, stops near z = a.
+        arrow(r + laneIn, a + 9.5, 0, -1, 'SL');
+        arrow(r + laneOut, a + 9.5, 0, -1, 'SR');
+        arrow(r - laneIn, bEnd - 9.5, 0, 1, 'SL');
+        arrow(r - laneOut, bEnd - 9.5, 0, 1, 'SR');
+        // ---- EW road at z = r. Westbound (-X) uses z < r, stops near x = a.
+        arrow(a + 9.5, r - laneIn, -1, 0, 'SL');
+        arrow(a + 9.5, r - laneOut, -1, 0, 'SR');
+        arrow(bEnd - 9.5, r + laneIn, 1, 0, 'SL');
+        arrow(bEnd - 9.5, r + laneOut, 1, 0, 'SR');
+
+        // Manholes: 1–2 per segment, in a lane, away from arrows & dashes
+        const h1 = hash(r, mid), h2 = hash(mid, r);
+        const lanes = [-laneOut, -laneIn, laneIn, laneOut];
+        manhole(r + lanes[Math.floor(h1 * 4)], mid + (h2 - 0.5) * 30);
+        manhole(mid + (h1 - 0.5) * 30, r + lanes[Math.floor(h2 * 4)]);
+        if (h1 > 0.55) manhole(r + lanes[Math.floor(h2 * 4)], mid - 20 + h1 * 6);
+
+        // Storm drains near both ends of each curb (water runs to the corners)
+        for (const side of [-1, 1]) {
+          drain(r + side * curb, a + 6.5, 'z');
+          drain(r + side * curb, bEnd - 6.5, 'z');
+          drain(a + 6.5, r + side * curb, 'x');
+          drain(bEnd - 6.5, r + side * curb, 'x');
+        }
+      }
+    }
+
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3 });
+    this.addMesh(g.build(), mat, false);
   }
 
   // ------------------------------------------------------------ blocks
@@ -379,6 +506,7 @@ export class CityGenerator {
         // upper tier + spire
         D.box(cx, CURB_H + h + 4, cz, tw * 0.6, 8, td * 0.6, color);
         D.geometry(new THREE.CylinderGeometry(0.15, 0.35, 16, 6), 0xdddddd, cx, CURB_H + h + 16, cz);
+        this.addBeacons(cx, cz, tw, td, CURB_H + h, CURB_H + h + 24.2);
         // plaza trees & benches
         for (const [px, pz] of [[lot.x0 + 5, lot.z0 + 5], [lot.x1 - 5, lot.z0 + 5], [lot.x0 + 5, lot.z1 - 5], [lot.x1 - 5, lot.z1 - 5]]) {
           this.props.add('tree', px, CURB_H, pz, rng() * 6, 0.9);
@@ -396,17 +524,22 @@ export class CityGenerator {
       const h = rng.range(40, 120) * tallFactor;
       W.box(cx, CURB_H + podH + h / 2, cz, tw, h, td, color, { windows: { u: glass ? 2.6 : 3.2, v: 3.5 }, topColor: 0x6b6e73 });
       this.addCollider(cx, cz, tw, td, CURB_H + podH + h, 0);
+      const roofY = CURB_H + podH + h;
       if (rng() < 0.5) {
         const h2 = h * rng.range(0.15, 0.35);
         W.box(cx, CURB_H + podH + h + h2 / 2, cz, tw * 0.7, h2, td * 0.7, color, { windows: { u: 2.6, v: 3.5 } });
-        if (rng() < 0.5) D.geometry(new THREE.CylinderGeometry(0.12, 0.25, 10, 5), 0xcccccc, cx, CURB_H + podH + h + h2 + 5, cz);
+        const hasSpire = rng() < 0.5;
+        if (hasSpire) D.geometry(new THREE.CylinderGeometry(0.12, 0.25, 10, 5), 0xcccccc, cx, CURB_H + podH + h + h2 + 5, cz);
+        this.addBeacons(cx, cz, tw, td, roofY, hasSpire ? roofY + h2 + 10.2 : roofY + h2 + 0.8);
       } else if (rng() < 0.4) {
         // helipad
         D.geometry(new THREE.CylinderGeometry(Math.min(tw, td) * 0.35, Math.min(tw, td) * 0.35, 0.3, 12), 0x3a3d42, cx, CURB_H + podH + h + 0.2, cz);
+        this.addBeacons(cx, cz, tw, td, roofY);
       } else {
         for (let i = 0; i < 3; i++) {
           D.box(cx + (rng() - 0.5) * tw * 0.6, CURB_H + podH + h + 1, cz + (rng() - 0.5) * td * 0.6, 3, 2, 3, 0x9fa3a8);
         }
+        this.addBeacons(cx, cz, tw, td, roofY);
       }
     }
   }
@@ -635,6 +768,10 @@ export class CityGenerator {
         }
       }
     }
+    // Curb-side street trees with iron grates on downtown / midtown sidewalks.
+    // Placed in the gaps between lamps; deterministic hash (no rng) keeps the city identical.
+    this.buildStreetTrees();
+
     // Traffic lights at every intersection corner
     const c = ROAD_HALF + 0.6;
     for (const x of ROADS) {
@@ -643,6 +780,35 @@ export class CityGenerator {
         this.props.addTrafficLight(x - c, CURB_H, z - c, 0, 'z');         // faces -z (southbound)
         this.props.addTrafficLight(x - c, CURB_H, z + c, Math.PI / 2, 'x');  // faces -x (eastbound)
         this.props.addTrafficLight(x + c, CURB_H, z - c, -Math.PI / 2, 'x'); // faces +x (westbound)
+      }
+    }
+  }
+
+  buildStreetTrees() {
+    const urban = (blk) => blk && (blk.type === DISTRICT.DOWNTOWN || blk.type === DISTRICT.MIDTOWN);
+    const off = ROAD_HALF + 0.9; // trunk collider stays clear of the 9.5m pedestrian walk line
+    const blockers = [...(this.props.items.hydrant || []), ...(this.props.items.bin || [])];
+    const clear = (x, z) => blockers.every((p) => (p.x - x) ** 2 + (p.z - z) ** 2 > 2.5 * 2.5);
+    const yaw = (x, z) => {
+      const s = Math.sin(x * 3.17 + z * 1.91) * 43758.5453;
+      return (s - Math.floor(s)) * Math.PI * 2;
+    };
+    const plant = (x, z) => { if (clear(x, z)) this.props.add('streetTree', x, CURB_H, z, yaw(x, z), 1); };
+
+    for (let i = 0; i <= GRID; i++) {
+      const r = ROADS[i];
+      for (let j = 0; j < GRID; j++) {
+        const base = ROADS[j];
+        // Lamps: +side at base+20/+50, -side at base+35/+65 -> trees fill the opposite gaps
+        const plusT = [base + 35, base + 65], minusT = [base + 20, base + 50];
+        // NS road at x = r (skip the palm boulevard at i === 4)
+        if (i !== 4) {
+          if (urban(this.layout.getBlock(i, j))) plusT.forEach((t) => plant(r + off, t));
+          if (urban(this.layout.getBlock(i - 1, j))) minusT.forEach((t) => plant(r - off, t));
+        }
+        // EW road at z = r
+        if (urban(this.layout.getBlock(j, i))) plusT.forEach((t) => plant(t, r + off));
+        if (urban(this.layout.getBlock(j, i - 1))) minusT.forEach((t) => plant(t, r - off));
       }
     }
   }

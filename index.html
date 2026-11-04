@@ -18,7 +18,7 @@
     <div id="hurt-vignette" style="position:absolute;inset:0;pointer-events:none;z-index:35;background:radial-gradient(circle,transparent 55%,rgba(220,20,20,0.85) 100%);opacity:0;transition:opacity 0.08s;"></div>
     <div id="wasted-banner" style="display:none;position:absolute;inset:0;pointer-events:none;z-index:80;background:rgba(0,0,0,0.55);align-items:center;justify-content:center;flex-direction:column;">
       <div style="font-family:'Teko',sans-serif;font-size:110px;font-weight:700;letter-spacing:8px;color:#e74c3c;text-shadow:0 0 28px rgba(231,76,60,0.9),0 4px 12px #000;">WASTED</div>
-      <div style="font-size:15px;letter-spacing:3px;color:#eee;margin-top:-12px;">RESPAWNING AT PILLBOX HILL MEDICAL CENTER...</div>
+      <div id="wasted-sub" style="font-size:15px;letter-spacing:3px;color:#eee;margin-top:-12px;">RESPAWNING AT PILLBOX HILL MEDICAL CENTER...</div>
     </div>
 
     <!-- Crosshair -->
@@ -55,10 +55,22 @@
         </div>
       </div>
 
-      <!-- Top Left: Location & Time -->
+      <!-- Top Left: Location, Time & Multiplayer Status -->
       <div class="hud-top-left">
         <div class="location-name" id="location-name">OCEAN BEACH, VICE CITY</div>
         <div class="location-sub" id="location-sub">LEONIDA STATE</div>
+        <div class="mp-status-bar" id="mp-status-bar">
+          <span class="mp-dot" id="mp-dot"></span>
+          <span id="mp-online-text">ONLINE • 1 PLAYER</span>
+          <span class="mp-callsign-tag" id="mp-callsign-tag">YOU: VICE-100</span>
+        </div>
+        <div class="mp-feed" id="mp-feed"></div>
+      </div>
+
+      <!-- Multiplayer Quick Chat Input ([Y] key) -->
+      <div class="mp-chat-modal" id="mp-chat-modal" style="display:none;">
+        <span class="mp-chat-label">LOBBY CHAT:</span>
+        <input type="text" id="mp-chat-input" maxlength="80" placeholder="Type message and press Enter..." autocomplete="off" />
       </div>
 
       <!-- Center Bottom: Interactive Prompts -->
@@ -145,10 +157,26 @@
           <div class="control-item"><span class="badge">H</span> Headlights</div>
           <div class="control-item"><span class="badge">C</span> Camera Angle</div>
           <div class="control-item"><span class="badge">M</span> Story Missions</div>
+          <div class="control-item"><span class="badge">Y</span> Multiplayer Chat</div>
           <div class="control-item"><span class="badge">ESC</span> Pause Menu</div>
         </div>
 
-        <button id="start-btn" class="gta-button neon-glow">ENTER VICE CITY</button>
+        <div class="mp-lobby-bar" id="mp-lobby-bar">
+          <div class="mp-field">
+            <label for="mp-callsign-input">ONLINE CALLSIGN (NO LOGIN)</label>
+            <input type="text" id="mp-callsign-input" maxlength="16" placeholder="VICE-402" autocomplete="off" />
+          </div>
+          <div class="mp-field">
+            <label for="mp-room-input">MULTIPLAYER ROOM</label>
+            <input type="text" id="mp-room-input" maxlength="24" value="vice-city-global" autocomplete="off" />
+          </div>
+          <button type="button" id="mp-copy-link-btn" class="mp-copy-btn" title="Copy room invite URL">🔗 INVITE LINK</button>
+        </div>
+
+        <div class="mode-buttons-row">
+          <button id="start-story-btn" class="gta-button story-btn">🎬 STORY MODE (SOLO)</button>
+          <button id="start-mp-btn" class="gta-button neon-glow mp-btn">🌐 MULTIPLAYER ONLINE</button>
+        </div>
         <div class="settings-quick">
           <label>Graphics Quality: </label>
           <select id="quality-select">

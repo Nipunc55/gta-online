@@ -16,6 +16,8 @@ export class WeaponSystem {
     this.pedestrians = pedestrians;
     this.police = police;
     this.traffic = traffic;
+    this.network = null;
+    this.remotePlayers = null;
 
     this.weapons = [
       {
@@ -164,6 +166,11 @@ export class WeaponSystem {
     });
   }
 
+  setMultiplayer(network, remotePlayers) {
+    this.network = network;
+    this.remotePlayers = remotePlayers;
+  }
+
   equipWeapon(index) {
     if (index < 0 || index >= this.weapons.length) return;
     this.currentIndex = index;
@@ -283,9 +290,9 @@ export class WeaponSystem {
     this.muzzleLight.intensity = 4.5;
     this.muzzleTimer = 0.055;
 
-    // Alert nearby pedestrians and police
+    // Alert nearby pedestrians and police (gentle crime buildup per shot so single shots don't instant-dispatch cops)
     if (this.pedestrians) this.pedestrians.alertGunshot(this.player.position, 42);
-    if (this.police) this.police.addCrime(1);
+    if (this.police) this.police.addCrime(0.3);
 
     // Camera recoil kick
     if (this.cameraController && wep.recoil > 0) {
@@ -307,7 +314,7 @@ export class WeaponSystem {
         dir.z += (Math.random() - 0.5) * wep.spread;
         dir.normalize();
       }
-      if (this.castBulletRay(camPos, dir, muzzleWorld, wep.range, wep.damage, allCars)) {
+      if (this.castBulletRay(camPos, dir, muzzleWorld, wep.range, wep.damage, allCars, wep)) {
         confirmedHit = true;
       }
     }
@@ -326,15 +333,37 @@ export class WeaponSystem {
       this.player.position.y + 1.0,
       this.player.position.z + fz * 1.15
     );
-    if (!this.pedestrians) return;
-    for (const ped of this.pedestrians.pedestrians) {
-      if (ped.state === 'DEAD') continue;
-      if (ped.position.distanceTo(hitCenter) < 1.55) {
-        const killed = this.pedestrians.damagePedestrian(ped, wep.damage, { x: fx, z: fz }, this.effects);
-        this.triggerHitMarkerUI();
-        if (this.audio) this.audio.play('hit', 0.8);
-        if (this.police) this.police.addCrime(killed ? 2 : 1);
-        break;
+    if (this.pedestrians) {
+      for (const ped of this.pedestrians.pedestrians) {
+        if (ped.state === 'DEAD') continue;
+        if (ped.position.distanceTo(hitCenter) < 1.55) {
+          const killed = this.pedestrians.damagePedestrian(ped, wep.damage, { x: fx, z: fz }, this.effects);
+          this.triggerHitMarkerUI();
+          if (this.audio) this.audio.play('hit', 0.8);
+          if (this.police) this.police.addCrime(killed ? 2 : 1);
+          return;
+        }
+      }
+    }
+
+    // PvP Melee against remote players
+    if (this.remotePlayers) {
+      for (const rp of this.remotePlayers.getRemotePlayersList()) {
+        if (!rp.isAlive || rp.inVehicle) continue;
+        if (rp.position.distanceTo(hitCenter) < 1.65) {
+          if (this.effects) this.effects.createBloodSplatter(hitCenter);
+          this.triggerHitMarkerUI();
+          if (this.audio) this.audio.play('hit', 0.8);
+          if (this.network) {
+            this.network.broadcastEvent('pvp_hit', {
+              targetSid: rp.sid,
+              dmg: wep.damage,
+              headshot: false,
+              wepName: wep.name
+            });
+          }
+          return;
+        }
       }
     }
   }
@@ -343,12 +372,13 @@ export class WeaponSystem {
    * Raycast a single bullet against:
    * 1) Static buildings/props (via spatial hash DDA)
    * 2) All living NPC cylinders (with headshot detection)
-   * 3) All vehicles (bounding sphere/box test)
+   * 3) Remote multiplayer players (with headshot detection)
+   * 4) All vehicles (bounding sphere/box test)
    * Applies effect solely to the closest intersection so walls block bullets!
    */
-  castBulletRay(origin, dir, muzzleWorld, maxDist, damage, allCars) {
+  castBulletRay(origin, dir, muzzleWorld, maxDist, damage, allCars, wep = null) {
     let bestT = maxDist;
-    let bestType = null; // 'world' | 'ped' | 'car'
+    let bestType = null; // 'world' | 'ped' | 'remote_player' | 'car'
     let bestTarget = null;
     let isHeadshot = false;
 
@@ -392,7 +422,30 @@ export class WeaponSystem {
       }
     }
 
-    // 3. Vehicles
+    // 3. Remote Players (PvP cylinder hitbox with headshot detection)
+    if (this.remotePlayers) {
+      const rpList = this.remotePlayers.getRemotePlayersList();
+      for (let i = 0; i < rpList.length; i++) {
+        const rp = rpList[i];
+        if (!rp.isAlive || rp.inVehicle) continue;
+        const rx = rp.position.x - origin.x;
+        const rz = rp.position.z - origin.z;
+        const tProj = rx * dir.x + rz * dir.z;
+        if (tProj < 1.0 || tProj >= bestT) continue;
+        const hitX = origin.x + dir.x * tProj;
+        const hitY = origin.y + dir.y * tProj;
+        const hitZ = origin.z + dir.z * tProj;
+        const d2 = (hitX - rp.position.x) ** 2 + (hitZ - rp.position.z) ** 2;
+        if (d2 <= 0.48 * 0.48 && hitY >= rp.position.y && hitY <= rp.position.y + 1.9) {
+          bestT = tProj;
+          bestType = 'remote_player';
+          bestTarget = rp;
+          isHeadshot = hitY >= rp.position.y + 1.38;
+        }
+      }
+    }
+
+    // 4. Vehicles
     if (allCars) {
       for (let i = 0; i < allCars.length; i++) {
         const car = allCars[i];
@@ -428,6 +481,35 @@ export class WeaponSystem {
       this.effects.spawnTracer(muzzleWorld, hitPos);
     }
 
+    // Broadcast bullet tracer & impact to connected multiplayer sessions
+    if (this.network) {
+      const r2 = (n) => Math.round(n * 100) / 100;
+      this.network.broadcastEvent('shoot', {
+        ox: r2(muzzleWorld.x),
+        oy: r2(muzzleWorld.y),
+        oz: r2(muzzleWorld.z),
+        hx: r2(hitPos.x),
+        hy: r2(hitPos.y),
+        hz: r2(hitPos.z),
+        wepId: wep ? wep.id : 'pistol',
+        hitWorld: bestType === 'world' || bestType === 'car'
+      });
+    }
+
+    if (bestType === 'remote_player' && bestTarget) {
+      const finalDmg = Math.round(isHeadshot ? damage * 2.2 : damage);
+      if (this.effects) this.effects.createBloodSplatter(hitPos);
+      if (this.network) {
+        this.network.broadcastEvent('pvp_hit', {
+          targetSid: bestTarget.sid,
+          dmg: finalDmg,
+          headshot: isHeadshot,
+          wepName: wep ? wep.name : 'WEAPON'
+        });
+      }
+      return true;
+    }
+
     if (bestType === 'ped' && bestTarget) {
       const finalDmg = isHeadshot ? damage * 2.2 : damage;
       const killed = this.pedestrians.damagePedestrian(bestTarget, finalDmg, dir, this.effects);
@@ -439,9 +521,16 @@ export class WeaponSystem {
 
     if (bestType === 'car' && bestTarget) {
       if (this.effects) this.effects.createImpactSparks(hitPos);
-      bestTarget.takeDamage(damage, this.effects, (explodedCar) => {
-        this.handleExplosionSplash(explodedCar.position, allCars);
-      });
+      if (bestTarget.remoteOwnerSid && this.network) {
+        this.network.broadcastEvent('car_hit', {
+          targetSid: bestTarget.remoteOwnerSid,
+          dmg: damage
+        });
+      } else {
+        bestTarget.takeDamage(damage, this.effects, (explodedCar) => {
+          this.handleExplosionSplash(explodedCar.position, allCars);
+        });
+      }
       return true;
     }
 

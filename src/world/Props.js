@@ -61,6 +61,22 @@ function buildPropGeometries() {
   b.geometry(new THREE.IcosahedronGeometry(1.1, 0), 0x358233, -0.7, 4.2, -0.4);
   G.tree = b.build();
 
+  // Curb-side street tree with cast-iron tree grate (downtown / midtown sidewalks).
+  // Tall clear trunk + compact canopy so it never clips vehicles or pedestrians' heads.
+  b = new GeoBuilder();
+  // grate: dark iron frame ring (4 strips) + soil centre, non-overlapping (no z-fighting)
+  const gy = 0.012, gH = 0.7, gIn = 0.5;
+  b.quad([-gH, gy, gH], [gH, gy, gH], [gH, gy, gIn], [-gH, gy, gIn], 0x2a2c30);
+  b.quad([-gH, gy, -gIn], [gH, gy, -gIn], [gH, gy, -gH], [-gH, gy, -gH], 0x2a2c30);
+  b.quad([-gH, gy, gIn], [-gIn, gy, gIn], [-gIn, gy, -gIn], [-gH, gy, -gIn], 0x2a2c30);
+  b.quad([gIn, gy, gIn], [gH, gy, gIn], [gH, gy, -gIn], [gIn, gy, -gIn], 0x2a2c30);
+  b.quad([-gIn, gy, gIn], [gIn, gy, gIn], [gIn, gy, -gIn], [-gIn, gy, -gIn], 0x4a3a2a);
+  b.geometry(cyl(0.11, 0.15, 3.4, 5), 0x5e4630, 0, 1.7, 0);
+  b.geometry(new THREE.IcosahedronGeometry(1.25, 0), 0x3d8a3c, 0, 3.9, 0, 0, 0, 0, 1, 1.15, 1);
+  b.geometry(new THREE.IcosahedronGeometry(0.85, 0), 0x4c9c44, 0.35, 4.7, 0.2);
+  b.geometry(new THREE.IcosahedronGeometry(0.75, 0), 0x34803a, -0.4, 4.4, -0.3);
+  G.streetTree = b.build();
+
   // Palm tree
   b = new GeoBuilder();
   for (let i = 0; i < 4; i++) {
@@ -116,7 +132,7 @@ function buildPropGeometries() {
 
 const COLLIDER_SIZE = {
   lamp: 0.18, trafficLight: 0.18, tree: 0.3, palm: 0.25, hydrant: 0.2, bin: 0.32, bench: null,
-  fountain: 4.7
+  streetTree: 0.16, fountain: 4.7
 };
 
 export class Props {

@@ -11,6 +11,8 @@ import { StaticColliders } from './world/Collision.js';
 import { Props } from './world/Props.js';
 import { CityGenerator } from './world/CityGenerator.js';
 import { SkyAndLighting } from './world/SkyAndLighting.js';
+import { SkylineBeacons } from './world/SkylineBeacons.js';
+import { DistantMountains } from './world/DistantMountains.js';
 
 import { Player } from './entities/Player.js';
 import { Vehicle } from './entities/Vehicle.js';
@@ -25,12 +27,14 @@ import { HUD } from './ui/HUD.js';
 import { Speedometer } from './ui/Speedometer.js';
 import { RadioWheel } from './ui/RadioWheel.js';
 import { MissionManager } from './missions/MissionManager.js';
+import { NetworkManager } from './network/NetworkManager.js';
+import { RemotePlayerManager } from './network/RemotePlayerManager.js';
 
 class Game {
   constructor() {
     this.canvas = document.getElementById('webgl-canvas');
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1100);
+    this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1800);
 
     this.renderer = new GameRenderer(this.canvas, this.camera);
     this.input = new InputManager(this.canvas);
@@ -44,21 +48,32 @@ class Game {
     this.cityGen = new CityGenerator(this.scene, this.layout, this.colliders, this.props);
     this.props.build();
     this.skyAndLighting = new SkyAndLighting(this.scene);
+    // Skyline polish: blinking aviation beacons (1 draw call) + distant hills (1 draw call)
+    this.beacons = new SkylineBeacons(this.scene, this.cityGen.beaconSpots);
+    this.mountains = new DistantMountains(this.scene);
+    this._viewportH = new THREE.Vector2();
 
     this.cameraController = new CameraController(this.camera, this.colliders);
 
-    // Player & signature supercar parked on the street right next to the player
+    // Zero-login per-session Multiplayer Network & Remote Entities
+    this.network = new NetworkManager(this.events);
+    const spawn = this.network.getSpawnTransform();
+
+    // Player & signature supercar spawned at session-assigned slot
     this.player = new Player(this.scene, this.layout, this.colliders, this.events);
+    this.player.position.set(spawn.playerX, this.layout.getGroundHeight(spawn.playerX, spawn.playerZ), spawn.playerZ);
+    this.player.mesh.position.copy(this.player.position);
+
     this.playerCar = new Vehicle(
       this.scene,
       this.layout,
       this.colliders,
       this.audio,
       'sport',
-      3.5,
-      14,
+      spawn.carX,
+      spawn.carZ,
       0,
-      0xe74c3c
+      this.network.palette.hex
     );
 
     // AI Systems
@@ -84,8 +99,16 @@ class Game {
       this.pedestrians
     );
 
-    // Combat & FX
+    // Combat, Remote Players & FX
     this.effects = new ImpactEffects(this.scene);
+    this.remotePlayers = new RemotePlayerManager(
+      this.scene,
+      this.layout,
+      this.colliders,
+      this.audio,
+      this.effects,
+      this.events
+    );
     this.weapons = new WeaponSystem(
       this.scene,
       this.camera,
@@ -98,6 +121,12 @@ class Game {
       this.police,
       this.traffic
     );
+    this.weapons.setMultiplayer(this.network, this.remotePlayers);
+    this.network.bindLocalEntities(
+      this.player,
+      () => this.player.currentVehicle || this.playerCar,
+      this.weapons
+    );
 
     // UI, Cutscene Director & Story Mission Manager
     this.hud = new HUD(this.player, this.police, this.weapons, this.layout);
@@ -108,6 +137,7 @@ class Game {
 
     this.isRunning = false;
     this.isPaused = false;
+    this.gameMode = 'story'; // 'story' | 'multiplayer'
     this.clock = new THREE.Clock();
 
     this.bindEvents();
@@ -135,33 +165,209 @@ class Game {
         const hosp = this.cityGen.zones.hospital || { x: 9.5, z: 20 };
         this.police.clearPolice();
         this.player.respawn(hosp);
+        const wastedSub = document.getElementById('wasted-sub');
+        if (wastedSub) {
+          wastedSub.innerText = 'RESPAWNING AT PILLBOX HILL MEDICAL CENTER...';
+        }
       }, 3000);
+    });
+
+    // Multiplayer Network Events
+    this.events.on('net:peer_join', (peer) => {
+      this.hud.pushMultiplayerFeed(`🟢 <b>${peer.name}</b> joined Vice City`, peer.colorCss);
+    });
+
+    this.events.on('net:peer_leave', (peer) => {
+      this.hud.pushMultiplayerFeed(`🔴 <b>${peer.name}</b> left the session`, '#94a3b8');
+    });
+
+    this.events.on('net:shoot', ({ data }) => {
+      const dist = Math.hypot(
+        this.player.position.x - data.ox,
+        this.player.position.z - data.oz
+      );
+      if (dist < 110 && this.audio) {
+        const vol = Math.max(0.08, (1 - dist / 110) * 0.75);
+        this.audio.play('gunshot', vol);
+      }
+    });
+
+    this.events.on('net:pvp_hit', ({ peer, data }) => {
+      if (data.targetSid !== this.network.sessionId || !this.player.isAlive) return;
+      this.player.takeDamage(data.dmg || 25, data.name || peer.name);
+      if (!this.player.isAlive) {
+        const wastedSub = document.getElementById('wasted-sub');
+        if (wastedSub) {
+          wastedSub.innerText = `ELIMINATED BY ${data.name || peer.name} (${data.wepName || 'WEAPON'}) • RESPAWNING...`;
+        }
+        this.hud.pushMultiplayerFeed(
+          `💀 <b>${data.name || peer.name}</b> [${data.wepName || 'WEAPON'}] <b>${this.network.callsign}</b>`,
+          '#ff4757'
+        );
+        this.network.broadcastEvent('pvp_kill', {
+          killerSid: peer.sid,
+          killerName: data.name || peer.name,
+          victimName: this.network.callsign,
+          wepName: data.wepName || 'WEAPON'
+        });
+      }
+    });
+
+    this.events.on('net:car_hit', ({ data }) => {
+      if (data.targetSid !== this.network.sessionId) return;
+      const myCar = this.player.currentVehicle || this.playerCar;
+      if (myCar && !myCar.isDestroyed) {
+        myCar.takeDamage(data.dmg || 25, this.effects, (explodedCar) => {
+          this.weapons.handleExplosionSplash(explodedCar.position, [myCar]);
+        });
+      }
+    });
+
+    this.events.on('net:pvp_kill', ({ data }) => {
+      this.hud.pushMultiplayerFeed(
+        `💀 <b>${data.killerName}</b> [${data.wepName}] <b>${data.victimName}</b>`,
+        '#ff4757'
+      );
+      if (data.killerSid === this.network.sessionId) {
+        this.player.addCash(500);
+        this.hud.pushMultiplayerFeed(`💵 <b>+$500</b> PvP Elimination Bounty!`, '#2ecc71');
+      }
+    });
+
+    this.events.on('net:weather', ({ data }) => {
+      if (this.skyAndLighting && typeof data.timeOfDay === 'number') {
+        this.skyAndLighting.timeOfDay = data.timeOfDay;
+        if (typeof data.weatherIndex === 'number') {
+          this.skyAndLighting.weatherIndex = data.weatherIndex;
+          this.skyAndLighting.weather = data.weather || 'CLEAR';
+        }
+        this.hud.pushMultiplayerFeed(`🌤️ <b>${data.name}</b> synced weather: ${this.skyAndLighting.getPhaseLabel()}`, '#f1c40f');
+      }
+    });
+
+    this.events.on('net:chat', ({ peer, data }) => {
+      if (!data.text) return;
+      const safe = String(data.text).replace(/[<>&"']/g, '');
+      this.hud.pushMultiplayerFeed(`💬 <b style="color:${peer.colorCss}">${data.name}:</b> ${safe}`, peer.colorCss);
     });
   }
 
   initUIEvents() {
-    const startBtn = document.getElementById('start-btn');
+    const startStoryBtn = document.getElementById('start-story-btn');
+    const startMpBtn = document.getElementById('start-mp-btn');
     const startScreen = document.getElementById('start-screen');
     const pauseScreen = document.getElementById('pause-screen');
     const resumeBtn = document.getElementById('resume-btn');
     const nextMissionBtn = document.getElementById('next-mission-btn');
     const replayCutsceneBtn = document.getElementById('replay-cutscene-btn');
     const qualitySelect = document.getElementById('quality-select');
+    const callsignInput = document.getElementById('mp-callsign-input');
+    const roomInput = document.getElementById('mp-room-input');
+    const copyLinkBtn = document.getElementById('mp-copy-link-btn');
+    const chatModal = document.getElementById('mp-chat-modal');
+    const chatInput = document.getElementById('mp-chat-input');
+    const mpStatusBar = document.getElementById('mp-status-bar');
+    const mpFeed = document.getElementById('mp-feed');
 
-    startBtn.addEventListener('click', () => {
+    if (callsignInput) callsignInput.value = this.network.callsign;
+    if (roomInput) roomInput.value = this.network.roomId;
+
+    if (copyLinkBtn) {
+      copyLinkBtn.addEventListener('click', () => {
+        const roomVal = roomInput ? roomInput.value.trim() : this.network.roomId;
+        this.network.setProfile(callsignInput ? callsignInput.value : null, roomVal);
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', this.network.roomId);
+        navigator.clipboard?.writeText(url.toString());
+        copyLinkBtn.innerText = '✅ LINK COPIED!';
+        setTimeout(() => {
+          copyLinkBtn.innerText = '🔗 INVITE LINK';
+        }, 2000);
+      });
+    }
+
+    const launchGameMode = (mode) => {
+      this.gameMode = mode;
       this.audio.init();
       this.audio.resume();
       this.input.requestPointerLock();
       startScreen.style.display = 'none';
+
+      if (mode === 'multiplayer') {
+        if (callsignInput || roomInput) {
+          this.network.setProfile(
+            callsignInput ? callsignInput.value : null,
+            roomInput ? roomInput.value : null
+          );
+        }
+        if (mpStatusBar) mpStatusBar.style.display = 'inline-flex';
+        if (mpFeed) mpFeed.style.display = 'flex';
+        if (nextMissionBtn) nextMissionBtn.style.display = 'none';
+        if (replayCutsceneBtn) replayCutsceneBtn.style.display = 'none';
+
+        this.pedestrians.setMultiplayerMode(true);
+        this.missions.stopAllMissions();
+
+        const spawn = this.network.getSpawnTransform();
+        const py = this.layout.getGroundHeight(spawn.playerX, spawn.playerZ);
+        this.player.position.set(spawn.playerX, py, spawn.playerZ);
+        this.player.velocity.set(0, 0, 0);
+        this.player.rotationY = 0;
+        this.player.mesh.position.copy(this.player.position);
+        this.player.mesh.rotation.set(0, 0, 0);
+        this.player.mesh.visible = true;
+
+        const cy = this.layout.getGroundHeight(spawn.carX, spawn.carZ);
+        this.playerCar.position.set(spawn.carX, cy, spawn.carZ);
+        this.playerCar.velocity.set(0, 0);
+        this.playerCar.rotationY = 0;
+        this.playerCar.mesh.position.copy(this.playerCar.position);
+        this.playerCar.mesh.rotation.set(0, 0, 0);
+        if (this.playerCar.model.bodyMat) {
+          this.playerCar.model.bodyMat.color.setHex(this.network.palette.hex);
+        }
+
+        // Snap camera directly behind the player on the street (avoid lerping from Precinct 04)
+        this.cameraController.setMode('FOOT', 0);
+        this.camera.position.set(spawn.playerX, py + 2.2, spawn.playerZ + 4.2);
+        this.camera.lookAt(spawn.playerX, py + 1.5, spawn.playerZ - 10);
+
+        // Connect after spawn positions are set so the initial snapshot broadcasts our exact street position
+        this.network.connect();
+      } else {
+        // Story Mode (Singleplayer with Cutscenes & Missions)
+        this.network.disconnect();
+        this.pedestrians.setMultiplayerMode(false);
+        if (mpStatusBar) mpStatusBar.style.display = 'none';
+        if (mpFeed) mpFeed.style.display = 'none';
+        if (nextMissionBtn) nextMissionBtn.style.display = 'inline-block';
+        if (replayCutsceneBtn) replayCutsceneBtn.style.display = 'inline-block';
+
+        this.playerCar.position.set(3.5, this.layout.getGroundHeight(3.5, 14), 14);
+        this.playerCar.mesh.position.copy(this.playerCar.position);
+        if (this.playerCar.model.bodyMat) {
+          this.playerCar.model.bodyMat.color.setHex(0xe74c3c);
+        }
+      }
+
       if (!this.isRunning) {
         this.isRunning = true;
         this.clock.start();
-        this.cutscene.playPrisonReleaseIntro(() => {
-          this.missions.startStoryFromBeginning();
-        });
+        if (mode === 'story') {
+          this.cutscene.playPrisonReleaseIntro(() => {
+            this.missions.startStoryFromBeginning();
+          });
+        }
         this.animate();
       }
-    });
+    };
+
+    if (startStoryBtn) {
+      startStoryBtn.addEventListener('click', () => launchGameMode('story'));
+    }
+    if (startMpBtn) {
+      startMpBtn.addEventListener('click', () => launchGameMode('multiplayer'));
+    }
 
     resumeBtn.addEventListener('click', () => {
       this.isPaused = false;
@@ -194,6 +400,39 @@ class Game {
     });
 
     window.addEventListener('keydown', (e) => {
+      // Quick Multiplayer Chat [Y]
+      if (chatModal && chatInput && document.activeElement === chatInput) {
+        if (e.code === 'Enter') {
+          const text = chatInput.value.trim();
+          if (text) {
+            this.network.broadcastEvent('chat', { text });
+            const safe = text.replace(/[<>&"']/g, '');
+            this.hud.pushMultiplayerFeed(
+              `💬 <b style="color:${this.network.palette.css}">${this.network.callsign}:</b> ${safe}`,
+              this.network.palette.css
+            );
+          }
+          chatInput.value = '';
+          chatModal.style.display = 'none';
+          this.input.requestPointerLock();
+          e.preventDefault();
+        } else if (e.code === 'Escape') {
+          chatInput.value = '';
+          chatModal.style.display = 'none';
+          this.input.requestPointerLock();
+          e.preventDefault();
+        }
+        return;
+      }
+
+      if (e.code === 'KeyY' && this.gameMode === 'multiplayer' && this.isRunning && !this.isPaused && chatModal && chatInput) {
+        chatModal.style.display = 'flex';
+        this.input.exitPointerLock();
+        setTimeout(() => chatInput.focus(), 10);
+        e.preventDefault();
+        return;
+      }
+
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (this.isRunning) {
           this.isPaused = !this.isPaused;
@@ -311,14 +550,23 @@ class Game {
     // 1. Traffic lights, street lamps & time/weather hotkey [T]
     if (this.input.wasKeyJustPressed('KeyT')) {
       this.skyAndLighting.cycleTimeAndWeather();
+      if (this.gameMode === 'multiplayer') {
+        this.network.broadcastEvent('weather', {
+          timeOfDay: this.skyAndLighting.timeOfDay,
+          weatherIndex: this.skyAndLighting.weatherIndex,
+          weather: this.skyAndLighting.weather
+        });
+      }
     }
     this.layout.update(dt);
     this.props.updateTrafficLights((axis) => this.layout.getLightState(axis));
     this.props.updateNightLights(this.skyAndLighting.isNight, this.skyAndLighting.nightFactor);
     this.cityGen.updateNightLights(this.skyAndLighting.nightFactor);
+    this.renderer.renderer.getDrawingBufferSize(this._viewportH);
+    this.beacons.update(this.skyAndLighting.time, this.skyAndLighting.nightFactor, this._viewportH.y);
 
-    // 1b. Active Cutscene Sequencer override
-    if (this.cutscene && this.cutscene.isPlaying) {
+    // 1b. Active Cutscene Sequencer override (Story Mode only)
+    if (this.gameMode === 'story' && this.cutscene && this.cutscene.isPlaying) {
       this.input.consumeMouseDelta();
       this.cutscene.update(dt);
       const focusPos = this.player.position;
@@ -330,8 +578,8 @@ class Game {
       return;
     }
 
-    // Hotkey [B] to replay the Prison Release Intro Cutscene anytime
-    if (this.input.wasKeyJustPressed('KeyB')) {
+    // Hotkey [B] to replay the Prison Release Intro Cutscene anytime (Story Mode only)
+    if (this.gameMode === 'story' && this.input.wasKeyJustPressed('KeyB')) {
       this.cutscene.playPrisonReleaseIntro(() => {
         this.missions.startStoryFromBeginning();
       });
@@ -351,6 +599,7 @@ class Game {
     const allCars = [this.playerCar];
     for (const c of this.traffic.vehicles) if (c !== this.playerCar) allCars.push(c);
     for (const c of this.police.policeCars) if (c !== this.playerCar) allCars.push(c);
+    for (const rc of this.remotePlayers.getRemoteVehicles()) allCars.push(rc);
 
     const isNight = this.skyAndLighting.isNight;
     const weatherGrip = this.skyAndLighting.getWeatherGripMultiplier();
@@ -398,9 +647,13 @@ class Game {
       }
     });
 
-    // 8. Story Missions & Waypoint Markers
+    // 8. Story Missions, Multiplayer Sync & Waypoint Markers
     if (this.missions) {
       this.missions.update(dt);
+    }
+    if (this.gameMode === 'multiplayer') {
+      this.remotePlayers.update(dt);
+      this.network.update(dt, this.player, this.player.currentVehicle || this.playerCar, this.weapons);
     }
 
     // 9. Sky & Ocean follow
@@ -418,7 +671,9 @@ class Game {
       this.police.policeCars,
       this.pedestrians.pedestrians,
       this.skyAndLighting,
-      this.missions ? this.missions.getActiveWaypoint() : null
+      this.gameMode === 'story' && this.missions ? this.missions.getActiveWaypoint() : null,
+      this.gameMode === 'multiplayer' ? this.network : null,
+      this.gameMode === 'multiplayer' ? this.remotePlayers.getRemotePlayersList() : []
     );
 
     // 11. Render frame

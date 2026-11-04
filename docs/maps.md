@@ -121,6 +121,10 @@ Static collisions are managed by `StaticColliders` ([`src/world/Collision.js`](f
 | **Weather & Rain FX** | Rainy weather, 3D rain streaks, wet asphalt grip | Implemented in [`SkyAndLighting.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/SkyAndLighting.js) (see [`weather.md`](file:///d:/My%20Side%20Projects/GTA%20online/docs/weather.md)) | ✅ Implemented |
 | **Enterable Building Interiors** | Ammu-Nation / Hospital interior spaces | Buildings are solid exterior geometry | ❌ Not implemented |
 | **Destructible Props** | Fire hydrants, trash bins toppling on impact | Props are rigid static colliders | ❌ Not implemented |
+| **Skyline Aviation Beacons** | Blinking red lights on spires & tall roof corners | [`SkylineBeacons.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/SkylineBeacons.js); spots collected via `CityGenerator.addBeacons()` in `genDowntown` (no extra RNG calls, layout unchanged) | ✅ Implemented |
+| **Distant Mountain Horizon** | Hills wrapping N/E horizon, SW ocean left open | [`DistantMountains.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/DistantMountains.js). Camera far = 1800, ocean plane 3600m, sky dome `renderOrder = -10` so geometry beyond its 900m radius is never overdrawn | ✅ Implemented |
+| **Road Details** | Lane turn arrows (straight+left inner, straight+right outer) 9.5m before every stop line, 2–3 manholes per segment, curb storm drains at both ends of every curb | `CityGenerator.buildRoadDetails()` — 1 merged mesh, deterministic `hash()` (never `this.rng`, which would reshuffle the city) | ✅ Implemented |
+| **Street Trees + Iron Grates** | Curb-side trees in lamp gaps on downtown/midtown sidewalks | `CityGenerator.buildStreetTrees()` + `streetTree` prop in [`Props.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/Props.js) (1 instanced draw call). Trunk at 8.9m from road centre, collider r=0.16 so pedestrians (walk line 9.5m, r=0.38) pass freely; skips hydrants/bins and the i=4 palm boulevard | ✅ Implemented |
 
 ---
 

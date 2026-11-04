@@ -14,8 +14,8 @@ The pedestrian and NPC system simulates living civilians, hostile street gang me
 
 | Role | Population % | Health | Armed | Weapon | Behavior |
 |---|---|---|---|---|---|
-| **Civilian** | ~80% | 75 HP | No | None | Walks sidewalks, flees in panic when gunshots occur or when attacked |
-| **Gang Member** | ~20% | 100 HP | Yes | Combat Pistol | Red shirts, retaliates with gunfire when threatened, defends territory |
+| **Civilian** | ~80% (Story) / ~95% (MP) | 75 HP | No | None | Walks sidewalks, flees in panic when gunshots occur or when attacked |
+| **Gang Member** | ~20% (Story) / ~5% (MP) | 100 HP | Yes | Combat Pistol | Red shirts. In Story Mode, retaliates on nearby gunfire. In Multiplayer Freemode, flees ambient gunfire and only retaliates briefly if directly damaged by a player. |
 | **Police Officer** | Spawned via Wanted System | 120 HP | Yes | Combat Pistol | Blue uniform + hat, dismounts cruisers, pursues player, coordinates fire |
 
 ---

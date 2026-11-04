@@ -990,3 +990,181 @@ body, html {
   margin-top: 4px;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
 }
+
+/* Multiplayer Status Badge, Kill/Activity Feed & Lobby Controls */
+.mp-status-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(10, 14, 26, 0.78);
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  backdrop-filter: blur(6px);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: #e2f1ff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.mp-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2ecc71;
+  box-shadow: 0 0 8px #2ecc71;
+  animation: starPulse 1s infinite alternate;
+}
+
+.mp-callsign-tag {
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
+  color: #00e5ff;
+}
+
+.mp-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+  max-width: 340px;
+}
+
+.mp-feed-item {
+  background: rgba(8, 12, 22, 0.82);
+  border-left: 3px solid #00e5ff;
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #f8fafc;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  animation: mpFadeIn 0.2s ease-out;
+}
+
+@keyframes mpFadeIn {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.mp-chat-modal {
+  position: absolute;
+  bottom: 225px;
+  left: 35px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(10, 14, 24, 0.92);
+  border: 1.5px solid #00e5ff;
+  border-radius: 8px;
+  padding: 7px 12px;
+  pointer-events: auto;
+  z-index: 90;
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.35);
+}
+
+.mp-chat-label {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  color: #00e5ff;
+}
+
+#mp-chat-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  width: 230px;
+  user-select: text;
+}
+
+.mp-lobby-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px 0 14px;
+  flex-wrap: wrap;
+}
+
+.mp-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.mp-field label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: #00e5ff;
+}
+
+.mp-field input {
+  background: rgba(10, 14, 26, 0.88);
+  border: 1px solid rgba(0, 229, 255, 0.45);
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: #ffffff;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  width: 155px;
+  outline: none;
+  user-select: text;
+}
+
+.mp-field input:focus {
+  border-color: #ff007f;
+  box-shadow: 0 0 10px rgba(255, 0, 127, 0.4);
+}
+
+.mp-copy-btn {
+  background: rgba(0, 229, 255, 0.16);
+  border: 1px solid rgba(0, 229, 255, 0.55);
+  color: #00e5ff;
+  border-radius: 6px;
+  padding: 7px 12px;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mp-copy-btn:hover {
+  background: rgba(0, 229, 255, 0.32);
+  transform: translateY(-1px);
+}
+
+.mode-buttons-row {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.story-btn {
+  background: linear-gradient(135deg, #ff7700, #ff0055);
+  box-shadow: 0 0 22px rgba(255, 119, 0, 0.45);
+  font-size: 16px;
+  padding: 13px 26px;
+}
+
+.mp-btn {
+  background: linear-gradient(135deg, #00c6ff, #0072ff);
+  box-shadow: 0 0 24px rgba(0, 198, 255, 0.55);
+  font-size: 16px;
+  padding: 13px 26px;
+}
