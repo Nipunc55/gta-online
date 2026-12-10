@@ -792,8 +792,16 @@ class Game {
       }
     }
 
+    const isMobile = Boolean(this.mobileControls?.enabled);
+
     if (this.player.inVehicle && this.player.currentVehicle) {
-      if (this.player.currentVehicle.isTrain) {
+      if (isMobile) {
+        if (this.train && this.train.toastTimer > 0) {
+          this.hud.showActionPrompt(this.train.toastMessage);
+        } else {
+          this.hud.hideActionPrompt();
+        }
+      } else if (this.player.currentVehicle.isTrain) {
         this.hud.showActionPrompt('PRESS [F] TO EXIT LOCOMOTIVE | [W/S] THROTTLE | [SPACE] BRAKE | [E] HORN');
       } else {
         this.hud.showActionPrompt('PRESS [F] TO EXIT VEHICLE');
@@ -802,12 +810,20 @@ class Game {
     }
 
     if (this.train && this.train.canEnterLocomotive(this.player.position)) {
-      this.hud.showActionPrompt('PRESS [F] TO HIJACK GO LOCO FREIGHT TRAIN');
+      if (isMobile) {
+        if (this.train.toastTimer > 0) {
+          this.hud.showActionPrompt(this.train.toastMessage);
+        } else {
+          this.hud.hideActionPrompt();
+        }
+      } else {
+        this.hud.showActionPrompt('PRESS [F] TO HIJACK GO LOCO FREIGHT TRAIN');
+      }
       return;
     }
 
     const nearest = this.findClosestEnterableVehicle(4.8);
-    if (nearest) {
+    if (nearest && !isMobile) {
       const action = nearest.driver ? 'HIJACK' : 'ENTER';
       this.hud.showActionPrompt(`PRESS [F] TO ${action} ${nearest.modelName}`);
     } else if (this.train && this.train.toastTimer > 0) {

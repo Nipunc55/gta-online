@@ -32,6 +32,7 @@ export class MobileControls {
 
     this.isAimToggled = false;
     this.isSprintToggled = false;
+    this.isVehMoreOpen = false;
 
     this._lookTouchId = null;
     this._lookLastX = 0;
@@ -102,18 +103,20 @@ export class MobileControls {
   _buildDOM() {
     const container = document.getElementById('game-container') || document.body;
 
+    const lookZone = document.createElement('div');
+    lookZone.id = 'touch-look-zone';
+    lookZone.className = 'touch-look-zone';
+    lookZone.style.display = 'none';
+    container.appendChild(lookZone);
+
     const root = document.createElement('div');
     root.id = 'mobile-controls';
     root.className = 'mobile-controls';
     root.style.display = 'none';
     root.innerHTML = `
-      <!-- Full-screen drag-to-look touch surface behind controls -->
-      <div id="touch-look-zone" class="touch-look-zone"></div>
-
       <!-- Top Utility Bar -->
       <div class="mobile-top-bar">
         <button type="button" id="mc-btn-pause" class="mc-util-btn" aria-label="Pause Game">⏸</button>
-        <button type="button" id="mc-btn-map" class="mc-util-btn" aria-label="Open Map">🗺</button>
         <button type="button" id="mc-btn-fullscreen" class="mc-util-btn" aria-label="Toggle Fullscreen">⛶</button>
         <button type="button" id="mc-btn-weather" class="mc-util-btn" aria-label="Cycle Time and Weather">🌤</button>
         <button type="button" id="mc-btn-chat" class="mc-util-btn" aria-label="Lobby Chat" style="display:none;">💬</button>
@@ -157,12 +160,16 @@ export class MobileControls {
           <button type="button" id="mc-steer-right" class="mc-steer-btn" aria-label="Steer Right">▶</button>
         </div>
 
-        <div class="mobile-vehicle-extras">
-          <button type="button" id="mc-btn-exit" class="mc-mini-btn mc-btn-exit" aria-label="Exit Vehicle">🚪 EXIT</button>
-          <button type="button" id="mc-btn-cam" class="mc-mini-btn mc-btn-cam" aria-label="Camera View">📷 CAM</button>
-          <button type="button" id="mc-btn-horn" class="mc-mini-btn mc-btn-horn" aria-label="Horn or Siren">📢 HORN</button>
+        <div id="mc-veh-more-tray" class="mobile-vehicle-more-tray">
           <button type="button" id="mc-btn-radio" class="mc-mini-btn mc-btn-radio" aria-label="Radio Station">📻 RADIO</button>
           <button type="button" id="mc-btn-lights" class="mc-mini-btn mc-btn-lights" aria-label="Headlights">💡 LIGHT</button>
+        </div>
+
+        <div class="mobile-vehicle-extras">
+          <button type="button" id="mc-btn-cam" class="mc-mini-btn mc-btn-cam" aria-label="Camera View">📷 CAM</button>
+          <button type="button" id="mc-btn-horn" class="mc-mini-btn mc-btn-horn" aria-label="Horn or Siren">📢 HORN</button>
+          <button type="button" id="mc-btn-veh-more" class="mc-mini-btn mc-btn-more" aria-label="More Vehicle Controls">⋯</button>
+          <button type="button" id="mc-btn-exit" class="mc-mini-btn mc-btn-exit" aria-label="Exit Vehicle">🚪 EXIT</button>
         </div>
 
         <div class="mobile-pedals">
@@ -176,7 +183,7 @@ export class MobileControls {
     container.appendChild(root);
 
     this.root = root;
-    this.lookZone = root.querySelector('#touch-look-zone');
+    this.lookZone = lookZone;
     this.footControlsEl = root.querySelector('#mobile-foot-controls');
     this.vehicleControlsEl = root.querySelector('#mobile-vehicle-controls');
     this.steerPadEl = root.querySelector('#mc-steer-pad');
@@ -201,6 +208,8 @@ export class MobileControls {
 
     this.radioBtn = root.querySelector('#mc-btn-radio');
     this.hornBtn = root.querySelector('#mc-btn-horn');
+    this.vehMoreTray = root.querySelector('#mc-veh-more-tray');
+    this.vehMoreBtn = root.querySelector('#mc-btn-veh-more');
 
     this.rotateOverlay = document.getElementById('rotate-overlay');
     this.rotateFullscreenBtn = document.getElementById('rotate-fullscreen-btn');
@@ -426,10 +435,6 @@ export class MobileControls {
       this.game.togglePause?.();
       this.vibrate(10);
     }, true);
-    this._bindTapButton(this.root.querySelector('#mc-btn-map'), () => {
-      this.game.mapRenderer?.toggleOverlay();
-      this.vibrate(10);
-    }, true);
     this._bindTapButton(this.root.querySelector('#mc-btn-fullscreen'), () => {
       this._toggleFullscreen();
       this.vibrate(10);
@@ -517,14 +522,26 @@ export class MobileControls {
       input.tapVirtualKey('KeyE');
       this.vibrate(10);
     });
+    this._bindTapButton(this.vehMoreBtn, () => {
+      this.isVehMoreOpen = !this.isVehMoreOpen;
+      this.vehMoreTray?.classList.toggle('is-open', this.isVehMoreOpen);
+      this.vehMoreBtn?.classList.toggle('active', this.isVehMoreOpen);
+      this.vibrate(8);
+    }, true);
     this._bindTapButton(this.radioBtn, () => {
       input.tapVirtualKey('KeyQ');
+      this.isVehMoreOpen = false;
+      this.vehMoreTray?.classList.remove('is-open');
+      this.vehMoreBtn?.classList.remove('active');
       this.vibrate(8);
-    });
+    }, true);
     this._bindTapButton(this.root.querySelector('#mc-btn-lights'), () => {
       input.tapVirtualKey('KeyH');
+      this.isVehMoreOpen = false;
+      this.vehMoreTray?.classList.remove('is-open');
+      this.vehMoreBtn?.classList.remove('active');
       this.vibrate(8);
-    });
+    }, true);
   }
 
   _bindTapButton(btn, action, allowClickFallback = false) {
@@ -718,6 +735,7 @@ export class MobileControls {
     this.game.input.setTouchMode(this.enabled);
 
     if (!this.enabled) {
+      document.body.classList.remove('mobile-in-vehicle');
       this.resetTouchState();
     }
 
@@ -739,11 +757,14 @@ export class MobileControls {
     this._fireTouchId = null;
     this.isAimToggled = false;
     this.isSprintToggled = false;
+    this.isVehMoreOpen = false;
 
     this.joyBase?.classList.remove('active', 'is-sprinting');
     if (this.joyKnob) this.joyKnob.style.transform = 'translate3d(0px, 0px, 0)';
     this.aimBtn?.classList.remove('active');
     this.sprintBtn?.classList.remove('active');
+    this.vehMoreTray?.classList.remove('is-open');
+    this.vehMoreBtn?.classList.remove('active');
     this.fireBtn?.classList.remove('is-pressed');
     this.steerLeftBtn?.classList.remove('is-pressed');
     this.steerRightBtn?.classList.remove('is-pressed');
@@ -768,7 +789,11 @@ export class MobileControls {
     if (this._cache.visible !== shouldShow) {
       this._cache.visible = shouldShow;
       this.root.style.display = shouldShow ? 'block' : 'none';
-      if (!shouldShow) this.resetTouchState();
+      if (this.lookZone) this.lookZone.style.display = shouldShow ? 'block' : 'none';
+      if (!shouldShow) {
+        document.body.classList.remove('mobile-in-vehicle');
+        this.resetTouchState();
+      }
     }
 
     if (!shouldShow) return;
@@ -779,6 +804,7 @@ export class MobileControls {
 
     if (this._cache.mode !== mode) {
       this._cache.mode = mode;
+      document.body.classList.toggle('mobile-in-vehicle', mode !== 'foot');
       if (this.footControlsEl) this.footControlsEl.style.display = mode === 'foot' ? 'block' : 'none';
       if (this.vehicleControlsEl) this.vehicleControlsEl.style.display = mode === 'foot' ? 'none' : 'block';
       if (this.steerPadEl) this.steerPadEl.style.display = mode === 'vehicle' ? 'flex' : 'none';

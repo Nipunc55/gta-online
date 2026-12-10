@@ -41,6 +41,9 @@ export class MissionManager {
     this.mallSpawned = false;
     this.missionVehicles = [];
     this.payNSprayCooldown = 0;
+    this._mobileExpanded = false;
+    this._mobileAutoCollapseTimer = 0;
+    this._lastObjectiveKey = '';
 
     this.buildDOMElements();
     this.bindEvents();
@@ -63,6 +66,7 @@ export class MissionManager {
         </div>
         <div class="mission-objective-main" id="mission-objective-main">ENTER YOUR GROTTI CHEETAH GT</div>
         <div class="mission-objective-sub" id="mission-objective-sub">Walk to the red supercar parked at the curb</div>
+        <span class="mission-toggle-icon" aria-hidden="true">▾</span>
       `;
       hudOverlay.appendChild(objBox);
     }
@@ -72,6 +76,28 @@ export class MissionManager {
     this.timerTagEl = document.getElementById('mission-timer-tag');
     this.objMainEl = document.getElementById('mission-objective-main');
     this.objSubEl = document.getElementById('mission-objective-sub');
+
+    if (this.objBoxEl && !this.objBoxEl.dataset.mobileToggleBound) {
+      this.objBoxEl.dataset.mobileToggleBound = '1';
+      let handledTouch = false;
+      const onToggle = (e) => {
+        if (!document.body.classList.contains('mobile-mode')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this._setMobileExpanded(!this._mobileExpanded, this._mobileExpanded ? 0 : 6.0);
+      };
+      this.objBoxEl.addEventListener('touchstart', (e) => {
+        handledTouch = true;
+        onToggle(e);
+      }, { passive: false });
+      this.objBoxEl.addEventListener('click', (e) => {
+        if (handledTouch) {
+          handledTouch = false;
+          return;
+        }
+        onToggle(e);
+      });
+    }
 
     // 2. Live Radio / Comms Call Notification Box
     let commsBox = document.getElementById('mission-comms-box');
@@ -467,11 +493,21 @@ export class MissionManager {
     this.bannerTimer = 3.8;
   }
 
+  _setMobileExpanded(expanded, autoCollapseSec = 0) {
+    this._mobileExpanded = Boolean(expanded);
+    this._mobileAutoCollapseTimer = this._mobileExpanded ? autoCollapseSec : 0;
+    if (this.objBoxEl) {
+      this.objBoxEl.classList.toggle('mission-expanded', this._mobileExpanded);
+    }
+  }
+
   syncObjectiveUI() {
     if (!this.objBoxEl) return;
     const m = this.activeMission;
     if (!m || m.stage !== 'active' || !m.objectiveText) {
       this.objBoxEl.classList.add('mission-hidden');
+      this._lastObjectiveKey = '';
+      this._setMobileExpanded(false, 0);
       this.marker.hide();
       return;
     }
@@ -481,6 +517,16 @@ export class MissionManager {
     this.titleTagEl.innerText = m.title;
     this.objMainEl.innerText = m.objectiveText;
     this.objSubEl.innerText = m.subText || '';
+
+    const objKey = `${m.id || ''}|${m.objectiveText}|${m.subText || ''}`;
+    if (objKey !== this._lastObjectiveKey) {
+      this._lastObjectiveKey = objKey;
+      if (document.body.classList.contains('mobile-mode')) {
+        this._setMobileExpanded(true, 4.0);
+      } else {
+        this._setMobileExpanded(false, 0);
+      }
+    }
 
     if (m.waypoint && !m.waypoint.hideMarker) {
       const gy = this.game.layout.getGroundHeight(m.waypoint.x, m.waypoint.z);
@@ -573,6 +619,13 @@ export class MissionManager {
       this.bannerTimer -= dt;
       if (this.bannerTimer <= 0 && this.bannerEl) {
         this.bannerEl.classList.add('banner-hidden');
+      }
+    }
+
+    if (this._mobileAutoCollapseTimer > 0) {
+      this._mobileAutoCollapseTimer -= dt;
+      if (this._mobileAutoCollapseTimer <= 0) {
+        this._setMobileExpanded(false, 0);
       }
     }
   }

@@ -132,8 +132,14 @@ Controlled via Vite environment variables (`.env` for dev, `.env.production` for
 3. **On-Screen Touch Controllers (`MobileControls.js`)**:
    - **Auto-detection & override**: Detects coarse pointer/touch screens (`?mobile=1` forces on for testing) and adds a `Touch UI` selector (`Auto`, `On`, `Off`) in both Start and Pause menus.
    - **On-Foot Layout**: Left virtual analog thumbstick (outer rim auto-sprints), full-screen drag-to-look zone, right-side **FIRE** (hold + drag to track aim), **AIM** (ADS toggle), **JUMP**, **RUN** toggle, **RELOAD**, **SWAP**, and contextual **ENTER / HIJACK / TALK / KISS** pills.
-   - **Vehicle / Train Layout**: Slide-friendly `◀ / ▶` steering pad (hidden on train), **GAS / BRAKE / DRIFT** pedals, and **EXIT / CAM / HORN / RADIO / LIGHT** buttons.
-   - **Mobile HUD & Performance Polish**: Compact top-left radar (`86px`), tappable `#weapon-hud` to cycle weapons, tappable radar & pinch-zoom/drag on the `[M]` full-screen map, tappable cutscene skip banner, auto-selected `medium`/`low` quality preset + capped DPR (`1.5`) on touch devices, and `100dvh` safe-area layout.
+   - **Vehicle / Train Layout**: Slide-friendly `◀ / ▶` steering pad (hidden on train), **GAS / BRAKE / DRIFT** pedals, **CAM / HORN / EXIT** row, and a collapsible `⋯` tray for **RADIO / LIGHT**.
+   - **Mobile Landscape HUD Architecture**:
+     - **Touch Layering**: `.touch-look-zone` sits at `z-index: 35` *below* `#hud-overlay` (`z-index: 40`) while `#mobile-controls` buttons sit at `z-index: 46`, so taps on the minimap radar, weapon HUD, collapsible mission pill, and action prompts are never swallowed by look drag.
+     - **Top-Left Stack**: Compact `76px` circular radar + vitals bars with the district/location label tucked directly underneath (`top: 98px`), freeing the top-center strip.
+     - **Top-Center Strip & Collapsible Mission Pill**: Slim `30px` top utility bar (**Pause**, **Fullscreen**, **Weather/Time**, plus MP **Chat** — tapping the radar opens the full map) with a single-line collapsible mission objective pill (`max-width: min(50vw, 320px)`) docked underneath. New objectives auto-expand for `4s` and auto-collapse; tapping the pill toggles full chapter/sub-instruction details.
+     - **Top-Right Contextual Zone**: Wanted stars + `$` cash, showing `#weapon-hud` only on foot (`body.mobile-mode.mobile-in-vehicle` hides it) and replacing the bulky bottom-right SVG tachometer with a crisp top-right digital speed pill (`MPH | GEAR` + model name) directly under cash.
+     - **Clean Bottom-Center**: Desktop `[F]` vehicle enter/exit hints and `.prompt-key` badges are suppressed in mobile mode since touch `EXIT` / `ENTER` pills already handle them.
+   - **Mobile Performance Polish**: Tappable `#weapon-hud` to cycle weapons, tappable radar & pinch-zoom/drag on the `[M]` full-screen map, tappable cutscene skip banner, auto-selected `medium`/`low` quality preset + capped DPR (`1.5`) on touch devices, and `100dvh` safe-area layout.
 
 ---
 
