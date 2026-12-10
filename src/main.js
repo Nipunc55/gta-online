@@ -37,32 +37,72 @@ import { RadioWheel } from './ui/RadioWheel.js';
 import { MissionManager } from './missions/MissionManager.js';
 import { NetworkManager } from './network/NetworkManager.js';
 import { RemotePlayerManager } from './network/RemotePlayerManager.js';
+import { preloadHumanoidAnimations } from './entities/HumanoidModelGLB.js';
+import { MobileControls, isTouchDevice } from './ui/MobileControls.js';
 
 class Game {
   constructor() {
     this.canvas = document.getElementById('webgl-canvas');
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1800);
+    this._viewportH = new THREE.Vector2();
+
+    this.isRunning = false;
+    this.isPaused = false;
+    this.isOrientationPaused = false;
+    this.gameMode = 'story'; // 'story' | 'multiplayer'
+    this.clock = new THREE.Clock();
+    this.mobileControls = null;
+
+    window.__game = this;
+  }
+
+  async init(onProgress = () => {}) {
+    const yieldFrame = () => new Promise((r) => requestAnimationFrame(r));
+    const urlParams = new URLSearchParams(window.location.search);
+    const reelName = urlParams.get('reel');
+
+    onProgress(8, 'INITIALIZING WEBGL ENGINE & AUDIO...');
+    await yieldFrame();
 
     this.renderer = new GameRenderer(this.canvas, this.camera);
     this.input = new InputManager(this.canvas);
     this.audio = new AudioManager();
     this.events = new EventBus();
 
+    // Auto-select balanced mobile graphics preset on touch devices
+    if (isTouchDevice()) {
+      const cores = typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || 4) : 4;
+      const mobilePreset = cores <= 4 ? 'low' : 'medium';
+      this.renderer.setQuality(mobilePreset);
+      const qSel = document.getElementById('quality-select');
+      const pqSel = document.getElementById('pause-quality-select');
+      if (qSel) qSel.value = mobilePreset;
+      if (pqSel) pqSel.value = mobilePreset;
+    }
+
+    onProgress(24, 'GENERATING LOS SANTOS & VICE ISLAND...');
+    await yieldFrame();
+
     // Open-world Los Santos city data + spatial collider hash + instanced props + merged block geometry
     this.layout = new CityLayout(2026);
     this.colliders = new StaticColliders(16);
     this.props = new Props(this.scene, this.colliders);
     this.cityGen = new CityGenerator(this.scene, this.layout, this.colliders, this.props);
+
+    onProgress(44, 'BUILDING BRIDGES, SKYLINE & LIGHTING...');
+    await yieldFrame();
+
     this.props.build();
     this.bridge = new BridgeGenerator(this.scene, this.layout, this.colliders);
     this.skyAndLighting = new SkyAndLighting(this.scene);
     // Skyline polish: blinking aviation beacons (1 draw call) + distant hills (1 draw call)
     this.beacons = new SkylineBeacons(this.scene, [...this.cityGen.beaconSpots, ...this.bridge.beaconSpots]);
     this.mountains = new DistantMountains(this.scene);
-    this._viewportH = new THREE.Vector2();
-
     this.cameraController = new CameraController(this.camera, this.colliders);
+
+    onProgress(62, 'SPAWNING PLAYER, TRAFFIC & CITIZENS...');
+    await yieldFrame();
 
     // Zero-login per-session Multiplayer Network & Remote Entities
     this.network = new NetworkManager(this.events);
@@ -108,6 +148,9 @@ class Game {
       this.pedestrians
     );
 
+    onProgress(76, 'LOADING WEAPONS, TRANSIT & MISSIONS...');
+    await yieldFrame();
+
     // Combat, Remote Players & FX
     this.effects = new ImpactEffects(this.scene);
     this.remotePlayers = new RemotePlayerManager(
@@ -139,8 +182,6 @@ class Game {
 
     // UI, Cutscene Director & Story Mission Manager
     this.hud = new HUD(this.player, this.police, this.weapons, this.layout);
-    this.mapRenderer = new MapRenderer(this);
-    this.hud.setMapRenderer(this.mapRenderer);
     this.airportTraffic = new AirportTrafficSystem(this);
     this.train = new TrainSystem(this);
     this.weapons.setTrain(this.train);
@@ -152,11 +193,22 @@ class Game {
     this.reelRecorder = new ReelRecorder(this.renderer.renderer.domElement);
     this.missions = new MissionManager(this);
 
-    this.isRunning = false;
-    this.isPaused = false;
-    this.gameMode = 'story'; // 'story' | 'multiplayer'
-    this.clock = new THREE.Clock();
+    onProgress(88, 'BAKING ILLUSTRATED 2D RADAR MAP...');
+    await yieldFrame();
 
+    this.mapRenderer = new MapRenderer(this);
+    this.hud.setMapRenderer(this.mapRenderer);
+
+    onProgress(95, 'PRELOADING 3D CHARACTER ANIMATIONS...');
+    if (!reelName) {
+      await Promise.race([
+        preloadHumanoidAnimations(),
+        new Promise((r) => setTimeout(r, 2200))
+      ]);
+    }
+
+    onProgress(100, 'WELCOME TO VICE CITY');
+    this.mobileControls = new MobileControls(this);
     this.bindEvents();
     this.initUIEvents();
 
@@ -168,13 +220,37 @@ class Game {
     this.camera.lookAt(-135.0, 5.5, -158.0);
     this.skyAndLighting.update(0.016, this.player.position);
     this.renderer.render(this.scene, this.camera);
-    window.__game = this;
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const reelName = urlParams.get('reel');
     if (reelName) {
       this.startReelMode(reelName);
     }
+  }
+
+  togglePause(forceState = null) {
+    if (!this.isRunning) return;
+    const pauseScreen = document.getElementById('pause-screen');
+    this.isPaused = forceState !== null ? !!forceState : !this.isPaused;
+    if (pauseScreen) pauseScreen.style.display = this.isPaused ? 'flex' : 'none';
+    if (this.isPaused) {
+      this.input.exitPointerLock();
+      this.mobileControls?.resetTouchState();
+    } else {
+      this.clock.getDelta();
+      this.input.requestPointerLock();
+    }
+    this.mobileControls?.update();
+  }
+
+  setOrientationPause(paused) {
+    const next = !!paused;
+    if (this.isOrientationPaused === next) return;
+    this.isOrientationPaused = next;
+    if (next) {
+      this.mobileControls?.resetTouchState();
+    } else {
+      this.clock.getDelta();
+    }
+    this.mobileControls?.update();
   }
 
   setBridgeOpen(open) {
@@ -411,6 +487,9 @@ class Game {
     const nextMissionBtn = document.getElementById('next-mission-btn');
     const replayCutsceneBtn = document.getElementById('replay-cutscene-btn');
     const qualitySelect = document.getElementById('quality-select');
+    const pauseQualitySelect = document.getElementById('pause-quality-select');
+    const touchSelect = document.getElementById('touch-controls-select');
+    const pauseTouchSelect = document.getElementById('pause-touch-select');
     const callsignInput = document.getElementById('mp-callsign-input');
     const roomInput = document.getElementById('mp-room-input');
     const copyLinkBtn = document.getElementById('mp-copy-link-btn');
@@ -520,34 +599,57 @@ class Game {
     }
 
     resumeBtn.addEventListener('click', () => {
-      this.isPaused = false;
-      pauseScreen.style.display = 'none';
-      this.input.requestPointerLock();
+      this.togglePause(false);
     });
 
     if (nextMissionBtn) {
       nextMissionBtn.addEventListener('click', () => {
-        this.isPaused = false;
-        pauseScreen.style.display = 'none';
-        this.input.requestPointerLock();
+        this.togglePause(false);
         this.missions.cycleMission();
       });
     }
 
     if (replayCutsceneBtn) {
       replayCutsceneBtn.addEventListener('click', () => {
-        this.isPaused = false;
-        pauseScreen.style.display = 'none';
-        this.input.requestPointerLock();
+        this.togglePause(false);
         this.cutscene.playPrisonReleaseIntro(() => {
           this.missions.startStoryFromBeginning();
         });
       });
     }
 
-    qualitySelect.addEventListener('change', (e) => {
-      this.renderer.setQuality(e.target.value);
-    });
+    const syncQuality = (val) => {
+      this.renderer.setQuality(val);
+      if (qualitySelect && qualitySelect.value !== val) qualitySelect.value = val;
+      if (pauseQualitySelect && pauseQualitySelect.value !== val) pauseQualitySelect.value = val;
+    };
+    if (qualitySelect) {
+      qualitySelect.addEventListener('change', (e) => syncQuality(e.target.value));
+    }
+    if (pauseQualitySelect) {
+      pauseQualitySelect.value = this.renderer.quality;
+      pauseQualitySelect.addEventListener('change', (e) => syncQuality(e.target.value));
+    }
+
+    const syncTouchPref = (val) => {
+      this.mobileControls?.setPreference(val);
+    };
+    if (touchSelect) {
+      touchSelect.value = this.mobileControls?.preference || 'auto';
+      touchSelect.addEventListener('change', (e) => syncTouchPref(e.target.value));
+    }
+    if (pauseTouchSelect) {
+      pauseTouchSelect.value = this.mobileControls?.preference || 'auto';
+      pauseTouchSelect.addEventListener('change', (e) => syncTouchPref(e.target.value));
+    }
+
+    // Ensure Web Audio unlocks cleanly on mobile touch gestures
+    const unlockMobileAudio = () => {
+      this.audio?.init();
+      this.audio?.resume();
+    };
+    window.addEventListener('touchend', unlockMobileAudio, { once: true, passive: true });
+    window.addEventListener('pointerdown', unlockMobileAudio, { once: true, passive: true });
 
     window.addEventListener('keydown', (e) => {
       // Quick Multiplayer Chat [Y]
@@ -585,10 +687,7 @@ class Game {
 
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (this.isRunning) {
-          this.isPaused = !this.isPaused;
-          pauseScreen.style.display = this.isPaused ? 'flex' : 'none';
-          if (this.isPaused) this.input.exitPointerLock();
-          else this.input.requestPointerLock();
+          this.togglePause();
         }
       }
     });
@@ -720,7 +819,10 @@ class Game {
 
   animate() {
     requestAnimationFrame(() => this.animate());
-    if (!this.isRunning || this.isPaused) return;
+    if (!this.isRunning || this.isPaused || this.isOrientationPaused) {
+      this.mobileControls?.update();
+      return;
+    }
 
     const dt = Math.min(this.clock.getDelta(), 0.05);
 
@@ -745,6 +847,7 @@ class Game {
 
     // 1b. Active Cutscene Sequencer override (Story Mode only)
     if (this.gameMode === 'story' && this.cutscene && this.cutscene.isPlaying) {
+      this.mobileControls?.update();
       this.input.consumeMouseDelta();
       this.cutscene.update(dt);
       if (this.romance) this.romance.updateHearts(dt);
@@ -873,12 +976,65 @@ class Game {
       this.gameMode === 'multiplayer' ? this.remotePlayers.getRemotePlayersList() : []
     );
 
-    // 11. Render frame
+    // 11. Render frame & mobile HUD state
+    this.mobileControls?.update();
     this.renderer.render(this.scene, this.camera);
     this.input.resetFrame();
   }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
+  const loadingScreen = document.getElementById('loading-screen');
+  const barFill = document.getElementById('loading-bar-fill');
+  const percentEl = document.getElementById('loading-percent');
+  const stageEl = document.getElementById('loading-stage');
+  const tipEl = document.getElementById('loading-tip');
+
+  const tips = isTouchDevice()
+    ? [
+        'TIP: Rotate your phone horizontally for full-screen Vice City controls.',
+        'TIP: Drag anywhere on screen to look around — drag FIRE to track targets!',
+        'TIP: Tap the Weapon HUD at top-right to switch weapons, or tap Radar for the Map.',
+        'TIP: Push the left joystick to the outer ring or tap RUN to sprint.'
+      ]
+    : [
+        'TIP: Press [F] to hijack any vehicle, helicopter, or the Go Loco freight train.',
+        'TIP: Press [M] anytime to open the interactive Leonida State Map.',
+        'TIP: Invite friends with zero login using the Multiplayer Room link.',
+        'TIP: Visit Ammu-Nation to refill health, armor, and all 6 weapons including RPG-7.'
+      ];
+
+  let tipIdx = 0;
+  if (tipEl) tipEl.textContent = tips[0];
+  const tipTimer = setInterval(() => {
+    tipIdx = (tipIdx + 1) % tips.length;
+    if (tipEl) tipEl.textContent = tips[tipIdx];
+  }, 2400);
+
+  const updateLoadingUI = (pct, label) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    if (barFill) barFill.style.width = `${clamped}%`;
+    if (percentEl) percentEl.textContent = `${clamped}%`;
+    if (stageEl && label) stageEl.textContent = label;
+  };
+
   window.game = new Game();
+  try {
+    await window.game.init(updateLoadingUI);
+  } catch (err) {
+    console.error('Game initialization failed:', err);
+    if (stageEl) stageEl.textContent = 'LOAD ERROR — PLEASE REFRESH';
+    clearInterval(tipTimer);
+    return;
+  }
+
+  clearInterval(tipTimer);
+  setTimeout(() => {
+    if (loadingScreen) {
+      loadingScreen.classList.add('loading-hidden');
+      setTimeout(() => {
+        loadingScreen.style.display = 'none';
+      }, 380);
+    }
+  }, 180);
 });

@@ -78,6 +78,7 @@ src/
 │   └── StockMarket.js           # BAWSAQ 5-ticker live stock exchange reacting to world combat, crime & business purchases
 └── ui/
     ├── HUD.js                   # Rotating minimap radar with GPS pathfinding route line, vitals bars, cash & bank counter, weapon/ammo, wanted stars
+    ├── MobileControls.js        # Multi-touch on-screen controls (joystick, fire+drag, driving pedals/steer pad), touch camera look & landscape rotate prompt
     ├── DevStatsPanel.js         # Dev-only top-right session telemetry panel (FPS, SIM/RND ms, sparkline, draw calls, tris, heap, entities, coords, REC indicator)
     ├── EconomyModal.js          # [B] VICE EMPIRE OS glassmorphic dashboard (Maze Bank, Businesses, City Hall & Bribes, BAWSAQ Stocks)
     ├── Speedometer.js           # SVG RPM dial, digital MPH readout, gear indicator

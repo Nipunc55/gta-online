@@ -59,7 +59,7 @@ export class CutsceneDirector {
         </div>
         <div class="letterbox-bar letterbox-bottom">
           <div class="cutscene-subtitle" id="cutscene-subtitle"></div>
-          <div class="cutscene-skip-hint">PRESS <span>[SPACE]</span> OR <span>[ENTER]</span> TO SKIP</div>
+          <div class="cutscene-skip-hint" id="cutscene-skip-btn">PRESS <span>[SPACE]</span> OR <span>[ENTER]</span> TO SKIP</div>
         </div>
       `;
       const container = document.getElementById('game-container') || document.body;
@@ -71,6 +71,19 @@ export class CutsceneDirector {
     this.titleMainEl = document.getElementById('cutscene-title-main');
     this.titleSubEl = document.getElementById('cutscene-title-sub');
     this.subtitleEl = document.getElementById('cutscene-subtitle');
+    this.skipHintEl = document.getElementById('cutscene-skip-btn');
+
+    if (this.skipHintEl && !this.skipHintEl.dataset.boundSkip) {
+      this.skipHintEl.dataset.boundSkip = '1';
+      const handleSkip = (e) => {
+        if (!this.isPlaying || this.elapsed <= 0.35) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.skip();
+      };
+      this.skipHintEl.addEventListener('click', handleSkip);
+      this.skipHintEl.addEventListener('touchend', handleSkip, { passive: false });
+    }
   }
 
   setTitleCard(mainText, subText, badgeText = 'CINEMATIC') {
@@ -2410,6 +2423,17 @@ export class CutsceneDirector {
 
   update(dt) {
     if (!this.isPlaying) return;
+
+    if (this.skipHintEl) {
+      const isMobile = document.body.classList.contains('mobile-mode');
+      const nextHint = isMobile
+        ? 'TAP HERE TO <span>SKIP CUTSCENE ⏭</span>'
+        : 'PRESS <span>[SPACE]</span> OR <span>[ENTER]</span> TO SKIP';
+      if (this._lastSkipHint !== nextHint) {
+        this._lastSkipHint = nextHint;
+        this.skipHintEl.innerHTML = nextHint;
+      }
+    }
 
     // Allow player to skip with Space or Enter (after 0.35s debounce)
     if (this.elapsed > 0.35) {

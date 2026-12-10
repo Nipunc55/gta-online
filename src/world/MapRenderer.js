@@ -984,19 +984,21 @@ export class MapRenderer {
       : '';
 
     overlay.innerHTML = `
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 22px; background:rgba(15,23,42,0.95); border-bottom:1px solid #334155;">
-        <div style="display:flex; align-items:center; gap:14px;">
-          <span style="font-weight:900; font-size:18px; letter-spacing:1.2px; color:#38bdf8;">LEONIDA STATE MAP</span>
-          <span style="font-size:12px; color:#94a3b8;">Scroll to Zoom • Drag to Pan${DEV_CONFIG.debugAI ? ' • [F5]/[D] AI Debug' : ''}</span>
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 16px; background:rgba(15,23,42,0.95); border-bottom:1px solid #334155;">
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <span style="font-weight:900; font-size:17px; letter-spacing:1.2px; color:#38bdf8;">LEONIDA STATE MAP</span>
+          <span style="font-size:11.5px; color:#94a3b8;">Drag to Pan • Scroll / Pinch to Zoom${DEV_CONFIG.debugAI ? ' • [F5]/[D] AI Debug' : ''}</span>
         </div>
-        <div style="display:flex; align-items:center; gap:8px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           ${debugControlsHtml}
-          <button id="fullmap-export-btn" style="padding:7px 13px; border-radius:6px; border:1px solid #16a34a; background:#15803d; color:#fff; cursor:pointer; font-weight:700; font-size:12px;">[P] Download PNG</button>
+          <button id="fullmap-zoom-in" style="padding:7px 12px; border-radius:6px; border:1px solid #475569; background:#1e293b; color:#fff; cursor:pointer; font-weight:800; font-size:13px;" title="Zoom In">+</button>
+          <button id="fullmap-zoom-out" style="padding:7px 12px; border-radius:6px; border:1px solid #475569; background:#1e293b; color:#fff; cursor:pointer; font-weight:800; font-size:13px;" title="Zoom Out">−</button>
+          <button id="fullmap-export-btn" style="padding:7px 13px; border-radius:6px; border:1px solid #16a34a; background:#15803d; color:#fff; cursor:pointer; font-weight:700; font-size:12px;">[P] PNG</button>
           <button id="fullmap-close-btn" style="padding:7px 13px; border-radius:6px; border:1px solid #64748b; background:#1e293b; color:#fff; cursor:pointer; font-weight:700; font-size:12px;">[M] Close</button>
         </div>
       </div>
-      <div style="position:relative; flex:1; overflow:hidden; cursor:grab;" id="fullmap-stage">
-        <canvas id="fullmap-canvas" style="width:100%; height:100%; display:block;"></canvas>
+      <div style="position:relative; flex:1; overflow:hidden; cursor:grab; touch-action:none;" id="fullmap-stage">
+        <canvas id="fullmap-canvas" style="width:100%; height:100%; display:block; touch-action:none;"></canvas>
         <div id="fullmap-ai-legend" style="display:none; position:absolute; left:16px; bottom:16px; padding:10px 14px; border-radius:8px; background:rgba(15,23,42,0.92); border:1px solid #334155; font-size:11px; line-height:1.55; color:#e2e8f0; pointer-events:none;"></div>
         <div id="fullmap-ai-inspector" style="display:none; position:absolute; right:16px; bottom:16px; width:290px; padding:12px 14px; border-radius:8px; background:rgba(15,23,42,0.95); border:1px solid #38bdf8; font-size:12px; color:#f8fafc; box-shadow:0 8px 24px rgba(0,0,0,0.45);"></div>
       </div>
@@ -1015,6 +1017,14 @@ export class MapRenderer {
       this.aiDebugBtn.addEventListener('click', () => this.toggleAIDebugLayer());
     }
 
+    overlay.querySelector('#fullmap-zoom-in').addEventListener('click', () => {
+      this.zoom = Math.max(0.85, Math.min(6.0, this.zoom * 1.25));
+      this.drawOverlay();
+    });
+    overlay.querySelector('#fullmap-zoom-out').addEventListener('click', () => {
+      this.zoom = Math.max(0.85, Math.min(6.0, this.zoom * 0.8));
+      this.drawOverlay();
+    });
     overlay.querySelector('#fullmap-export-btn').addEventListener('click', () => this.downloadPNG());
     overlay.querySelector('#fullmap-close-btn').addEventListener('click', () => this.closeOverlay());
 
@@ -1049,6 +1059,57 @@ export class MapRenderer {
         this._handleDebugClick(e);
       }
     });
+
+    // Touch drag pan & 2-finger pinch-zoom on mobile
+    let touchPanLast = null;
+    let pinchLastDist = null;
+    stage.addEventListener('touchstart', (e) => {
+      if (!this.isOpen) return;
+      e.preventDefault();
+      if (e.touches.length === 1) {
+        touchPanLast = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        pinchLastDist = null;
+      } else if (e.touches.length >= 2) {
+        touchPanLast = null;
+        pinchLastDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: false });
+
+    stage.addEventListener('touchmove', (e) => {
+      if (!this.isOpen) return;
+      e.preventDefault();
+      if (e.touches.length === 1 && touchPanLast) {
+        const dx = e.touches[0].clientX - touchPanLast.x;
+        const dy = e.touches[0].clientY - touchPanLast.y;
+        this.panX += dx;
+        this.panY += dy;
+        touchPanLast = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        this.drawOverlay();
+      } else if (e.touches.length >= 2) {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (pinchLastDist && pinchLastDist > 0) {
+          this.zoom = Math.max(0.85, Math.min(6.0, this.zoom * (dist / pinchLastDist)));
+          this.drawOverlay();
+        }
+        pinchLastDist = dist;
+      }
+    }, { passive: false });
+
+    stage.addEventListener('touchend', (e) => {
+      if (e.touches.length === 1) {
+        touchPanLast = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        pinchLastDist = null;
+      } else if (e.touches.length === 0) {
+        touchPanLast = null;
+        pinchLastDist = null;
+      }
+    }, { passive: false });
   }
 
   toggleAIDebug() {

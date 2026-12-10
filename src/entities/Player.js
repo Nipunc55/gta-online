@@ -464,11 +464,17 @@ export class Player {
     }
 
     let fwd = 0, right = 0;
+    let axisMag = 0;
     if (this.knockdownTimer <= 0) {
       if (input.isKeyDown('KeyW') || input.isKeyDown('ArrowUp')) fwd += 1;
       if (input.isKeyDown('KeyS') || input.isKeyDown('ArrowDown')) fwd -= 1;
       if (input.isKeyDown('KeyD') || input.isKeyDown('ArrowRight')) right += 1;
       if (input.isKeyDown('KeyA') || input.isKeyDown('ArrowLeft')) right -= 1;
+      if (input.moveAxis && (input.moveAxis.x !== 0 || input.moveAxis.y !== 0)) {
+        fwd += input.moveAxis.y;
+        right += input.moveAxis.x;
+        axisMag = Math.hypot(input.moveAxis.x, input.moveAxis.y);
+      }
     } else {
       this.knockdownTimer = Math.max(0, this.knockdownTimer - dt);
     }
@@ -476,7 +482,7 @@ export class Player {
     const hasInput = fwd !== 0 || right !== 0;
     this.isMoving = hasInput && !this.isFreefalling && this.knockdownTimer <= 0;
 
-    const wantSprint = (input.isKeyDown('ShiftLeft') || input.isKeyDown('ShiftRight')) && !this.inCombatStance;
+    const wantSprint = (input.isKeyDown('ShiftLeft') || input.isKeyDown('ShiftRight') || axisMag > 0.88) && !this.inCombatStance;
     this.isSprinting = wantSprint && this.isMoving && this.stamina > 4;
 
     const carrying = this.isCarryingBody;
@@ -489,7 +495,9 @@ export class Player {
     const walkSpd = carrying ? 3.9 : this.walkSpeed;
     const runSpd = carrying ? 6.2 : this.runSpeed;
     const aimSpd = carrying ? 2.8 : this.aimSpeed;
-    const speed = this.inCombatStance ? aimSpd : (this.isSprinting ? runSpd : walkSpd);
+    const baseSpeed = this.inCombatStance ? aimSpd : (this.isSprinting ? runSpd : walkSpd);
+    const moveScale = hasInput ? Math.min(1, Math.hypot(fwd, right)) : 0;
+    const speed = baseSpeed * (this.isSprinting || this.inCombatStance ? 1 : moveScale);
 
     if (this.isFreefalling) {
       // Preserve ejection momentum with light aerodynamic drag + subtle mid-air directional control

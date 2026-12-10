@@ -11,6 +11,7 @@ The UI and HUD layer presents real-time gameplay feedback, including a rotating 
 - Vite Dev Perf Middleware: [`tools/viteDevPerfPlugin.js`](file:///d:/My%20Side%20Projects/GTA%20online/tools/viteDevPerfPlugin.js)
 - Runtime Illustrated Map & `[M]` Full-Map Overlay: [`src/world/MapRenderer.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/MapRenderer.js)
 - Speedometer & Tachometer: [`src/ui/Speedometer.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/Speedometer.js)
+- Mobile Touch Controls & Orientation Prompt: [`src/ui/MobileControls.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/MobileControls.js)
 - Radio Notification Wheel: [`src/ui/RadioWheel.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/RadioWheel.js)
 - Visual Styles: [`src/ui/styles.css`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/styles.css)
 - HTML Layout: [`index.html`](file:///d:/My%20Side%20Projects/GTA%20online/index.html)
@@ -118,6 +119,21 @@ Controlled via Vite environment variables (`.env` for dev, `.env.production` for
   - `VITE_DEV_PERF_FEATURE=baseline` sets the folder name (`auto` or blank resolves from the current git branch; `?perfFeature=<name>` overrides per tab).
   - Writes `latest-summary.json` (compact rollup + `byDistrict`, `byState`, `topHitches`, `bookmarks`, `sceneBreakdown`), rotating `session-*.jsonl` (last 5 sessions per feature), and `logs/perf/index.json`.
 - Sets `--dev-stats-offset-y` on `#hud-overlay` so `.hud-top-right` (Wanted Stars, Cash, Bank, Weapon) automatically shifts below the panel with zero overlap in both expanded and `[F3]` collapsed states.
+
+---
+
+## Loading Screen, Landscape Orientation Prompt & Mobile Controls
+
+1. **Staged Loading Screen (`#loading-screen`)**:
+   - Displayed immediately on boot with staged real progress (`0%`–`100%`) across WebGL/audio init, world/island generation, entity spawning, 2D radar map baking, and shared humanoid animation preloading (`preloadHumanoidAnimations()`), plus rotating device-aware tips.
+2. **Portrait-to-Landscape Popup (`#rotate-overlay`)**:
+   - Appears automatically on mobile/touch viewports when `height > width`, pausing active gameplay (`isOrientationPaused`) and clearing virtual inputs.
+   - Offers a **Landscape & Fullscreen** button (`requestFullscreen` + `screen.orientation.lock('landscape')` with manual-rotation fallback) plus a **Continue in Portrait** dismissal option.
+3. **On-Screen Touch Controllers (`MobileControls.js`)**:
+   - **Auto-detection & override**: Detects coarse pointer/touch screens (`?mobile=1` forces on for testing) and adds a `Touch UI` selector (`Auto`, `On`, `Off`) in both Start and Pause menus.
+   - **On-Foot Layout**: Left virtual analog thumbstick (outer rim auto-sprints), full-screen drag-to-look zone, right-side **FIRE** (hold + drag to track aim), **AIM** (ADS toggle), **JUMP**, **RUN** toggle, **RELOAD**, **SWAP**, and contextual **ENTER / HIJACK / TALK / KISS** pills.
+   - **Vehicle / Train Layout**: Slide-friendly `◀ / ▶` steering pad (hidden on train), **GAS / BRAKE / DRIFT** pedals, and **EXIT / CAM / HORN / RADIO / LIGHT** buttons.
+   - **Mobile HUD & Performance Polish**: Compact top-left radar (`86px`), tappable `#weapon-hud` to cycle weapons, tappable radar & pinch-zoom/drag on the `[M]` full-screen map, tappable cutscene skip banner, auto-selected `medium`/`low` quality preset + capped DPR (`1.5`) on touch devices, and `100dvh` safe-area layout.
 
 ---
 

@@ -522,6 +522,7 @@ export class Vehicle {
       if (input.isKeyDown('KeyS') || input.isKeyDown('ArrowDown')) throttle -= 1;
       if (input.isKeyDown('KeyA') || input.isKeyDown('ArrowLeft')) steer += 1;
       if (input.isKeyDown('KeyD') || input.isKeyDown('ArrowRight')) steer -= 1;
+      if (input.steerAxis) steer = clamp(steer + input.steerAxis, -1, 1);
       if (input.isKeyDown('Space')) handbrake = true;
     }
     this.stepPhysics(dt, { throttle, steer, handbrake }, effects);

@@ -12,6 +12,11 @@ export class InputManager {
     this.wheelDelta = 0;
     this.isPointerLocked = false;
     this.enabled = true;
+    this.isTouchMode = false;
+    this.virtualKeys = {};
+    this.virtualMouseButtons = {};
+    this.moveAxis = { x: 0, y: 0 };
+    this.steerAxis = 0;
 
     this.initEventListeners();
   }
@@ -32,6 +37,7 @@ export class InputManager {
       this.justPressed = {};
       this.mouseButtons = {};
       this.mouseJustPressed = {};
+      this.clearVirtualInputs();
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -39,6 +45,7 @@ export class InputManager {
         this.justPressed = {};
         this.mouseButtons = {};
         this.mouseJustPressed = {};
+        this.clearVirtualInputs();
       }
     });
 
@@ -71,7 +78,63 @@ export class InputManager {
     }, { passive: true });
   }
 
+  setTouchMode(enabled) {
+    this.isTouchMode = !!enabled;
+    if (this.isTouchMode) {
+      this.exitPointerLock();
+    } else {
+      this.clearVirtualInputs();
+    }
+  }
+
+  setVirtualKey(code, down) {
+    const isDown = !!down;
+    if (isDown && !this.virtualKeys[code] && !this.keys[code]) {
+      this.justPressed[code] = true;
+    }
+    this.virtualKeys[code] = isDown;
+  }
+
+  tapVirtualKey(code) {
+    this.justPressed[code] = true;
+  }
+
+  setVirtualMouseButton(button, down) {
+    const isDown = !!down;
+    if (isDown && !this.virtualMouseButtons[button] && !this.mouseButtons[button]) {
+      this.mouseJustPressed[button] = true;
+    }
+    this.virtualMouseButtons[button] = isDown;
+  }
+
+  setMoveAxis(x, y) {
+    this.moveAxis.x = Math.max(-1, Math.min(1, x || 0));
+    this.moveAxis.y = Math.max(-1, Math.min(1, y || 0));
+  }
+
+  setSteerAxis(val) {
+    this.steerAxis = Math.max(-1, Math.min(1, val || 0));
+  }
+
+  addLookDelta(dx, dy) {
+    this.mouseDelta.x += dx || 0;
+    this.mouseDelta.y += dy || 0;
+  }
+
+  addWheelDelta(delta) {
+    if (delta) this.wheelDelta += Math.sign(delta);
+  }
+
+  clearVirtualInputs() {
+    this.virtualKeys = {};
+    this.virtualMouseButtons = {};
+    this.moveAxis.x = 0;
+    this.moveAxis.y = 0;
+    this.steerAxis = 0;
+  }
+
   requestPointerLock() {
+    if (this.isTouchMode) return;
     const p = this.canvas.requestPointerLock && this.canvas.requestPointerLock();
     if (p && p.catch) p.catch(() => {});
   }
@@ -81,7 +144,7 @@ export class InputManager {
   }
 
   isKeyDown(code) {
-    return !!this.keys[code];
+    return !!(this.keys[code] || this.virtualKeys[code]);
   }
 
   wasKeyJustPressed(code) {
@@ -89,7 +152,7 @@ export class InputManager {
   }
 
   isMouseButtonDown(button) {
-    return !!this.mouseButtons[button];
+    return !!(this.mouseButtons[button] || this.virtualMouseButtons[button]);
   }
 
   wasMouseJustPressed(button) {

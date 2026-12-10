@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#080314" />
   <title>GRAND THEFT AUTO VI - VICE CITY WEB</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌴</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,6 +16,48 @@
 </head>
 <body>
   <div id="game-container">
+    <!-- Loading Screen Overlay (Shown immediately on boot) -->
+    <div id="loading-screen" class="loading-screen" style="position:fixed;inset:0;z-index:500;background:#080314;display:flex;align-items:center;justify-content:center;">
+      <div class="loading-bg-glow"></div>
+      <div class="loading-content">
+        <div class="gta-logo loading-logo">
+          <h2 class="grand-theft-auto">grand theft auto</h2>
+          <h1 class="gta-six-title">VI</h1>
+          <div class="vice-city-badge">VICE CITY WEB</div>
+        </div>
+        <div class="loading-progress-wrap">
+          <div class="loading-status-row">
+            <span id="loading-stage" class="loading-stage">INITIALIZING VICE CITY ENGINE...</span>
+            <span id="loading-percent" class="loading-percent">0%</span>
+          </div>
+          <div class="loading-bar-track">
+            <div id="loading-bar-fill" class="loading-bar-fill" style="width: 4%;"></div>
+          </div>
+        </div>
+        <div id="loading-tip" class="loading-tip">TIP: Rotate your phone horizontally for full-screen Vice City controls.</div>
+      </div>
+    </div>
+
+    <!-- Portrait-to-Landscape Orientation Prompt (Mobile) -->
+    <div id="rotate-overlay" class="rotate-overlay" style="display: none;">
+      <div class="rotate-card">
+        <div class="rotate-phone-anim" aria-hidden="true">
+          <svg class="rotate-phone-svg" viewBox="0 0 80 120" width="76" height="106">
+            <rect x="14" y="8" width="52" height="104" rx="10" ry="10" fill="rgba(16,12,32,0.9)" stroke="#00ffff" stroke-width="3.5" />
+            <rect x="20" y="20" width="40" height="76" rx="3" fill="rgba(255,0,127,0.18)" stroke="rgba(255,0,127,0.5)" stroke-width="1.5" />
+            <circle cx="40" cy="103" r="3.5" fill="#00ffff" />
+            <rect x="33" y="13" width="14" height="2.5" rx="1.2" fill="#00ffff" opacity="0.7" />
+          </svg>
+          <div class="rotate-arrow-badge">↻</div>
+        </div>
+        <h2 class="rotate-title">ROTATE YOUR DEVICE</h2>
+        <p class="rotate-desc">Turn your phone horizontally (landscape) for the best Vice City controls &amp; camera view.</p>
+        <button type="button" id="rotate-fullscreen-btn" class="gta-button rotate-cta-btn">📱 LANDSCAPE &amp; FULLSCREEN</button>
+        <div id="rotate-hint" class="rotate-hint">Tap above to lock landscape, or physically turn your device sideways.</div>
+        <button type="button" id="rotate-dismiss-btn" class="rotate-dismiss-btn">Continue in Portrait</button>
+      </div>
+    </div>
+
     <canvas id="webgl-canvas"></canvas>
 
     <!-- Hurt Vignette & Wasted Overlay -->
@@ -168,6 +214,13 @@
           <div class="control-item"><span class="badge">ESC</span> Pause Menu</div>
         </div>
 
+        <div class="mobile-controls-overview">
+          <div class="control-item"><span class="badge">LEFT THUMB</span> Move / Steer</div>
+          <div class="control-item"><span class="badge">DRAG SCREEN</span> Look &amp; Aim</div>
+          <div class="control-item"><span class="badge">FIRE + DRAG</span> Shoot &amp; Track</div>
+          <div class="control-item"><span class="badge">TAP HUD</span> Weapon / Map</div>
+        </div>
+
         <div class="mp-lobby-bar" id="mp-lobby-bar">
           <div class="mp-field">
             <label for="mp-callsign-input">ONLINE CALLSIGN (NO LOGIN)</label>
@@ -191,11 +244,17 @@
           <button id="start-mp-btn" class="gta-button neon-glow mp-btn">🌐 MULTIPLAYER ONLINE</button>
         </div>
         <div class="settings-quick">
-          <label>Graphics Quality: </label>
+          <label for="quality-select">Graphics: </label>
           <select id="quality-select">
             <option value="high" selected>High (PBR + Shadows + Bloom)</option>
             <option value="medium">Medium (Balanced)</option>
             <option value="low">Low (Fast Performance)</option>
+          </select>
+          <label for="touch-controls-select">Touch UI: </label>
+          <select id="touch-controls-select">
+            <option value="auto" selected>Auto (Detect)</option>
+            <option value="on">On (Mobile UI)</option>
+            <option value="off">Off (Desktop)</option>
           </select>
         </div>
       </div>
@@ -226,6 +285,20 @@
         <div class="pause-save-status" id="pause-save-status">
           <span class="pause-save-icon">💾</span>
           <span class="pause-save-text">BROWSER LOCAL STORAGE: <b id="pause-save-cash">$2,500</b> • <b id="pause-save-missions">0 / 3 MISSIONS</b></span>
+        </div>
+        <div class="pause-settings-row">
+          <label for="pause-quality-select">Graphics:</label>
+          <select id="pause-quality-select">
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+          <label for="pause-touch-select">Touch UI:</label>
+          <select id="pause-touch-select">
+            <option value="auto">Auto</option>
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
         </div>
         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
           <button id="resume-btn" class="gta-button">RESUME GAME</button>
