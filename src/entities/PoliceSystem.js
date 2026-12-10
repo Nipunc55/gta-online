@@ -333,6 +333,7 @@ export class PoliceSystem {
     for (let i = 0; i < vehicles.length; i++) {
       const other = vehicles[i];
       if (!other || other === cruiser || !other.mesh.visible) continue;
+      if (Math.abs(other.position.y - pos.y) > 3.0) continue;
       // Do not avoid the player's car at 3+ stars when trying to PIT/box them in
       if (other.driver === 'player' && this.wantedLevel >= 3) continue;
 

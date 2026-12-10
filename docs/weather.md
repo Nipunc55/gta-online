@@ -91,6 +91,7 @@ stateDiagram-v2
 | Feature | In Design Spec | In Code (`src/`) | Status |
 |---|---|---|---|
 | **Periodic 24-Hour Day/Night Cycle** | Continuous time progression, sun/moon orbit, sky & fog interpolation | Implemented in [`SkyAndLighting.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/SkyAndLighting.js) | ✅ Implemented |
+| **Painterly Cumulus Clouds & Cool Shadow Grading** | Layered FBM cumulus clouds in sky dome shader, warm sunlight + cool slate-blue sky bounce (`hemiLight`), tightened shadow frustum (`d = 105`), and misty coastal mountain horizon tint | Implemented in [`SkyAndLighting.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/SkyAndLighting.js) & [`DistantMountains.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/DistantMountains.js) | ✅ Implemented |
 | **Procedural Night Starfield** | Shader starfield visible on sky dome at night | Implemented in [`SkyAndLighting.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/SkyAndLighting.js) | ✅ Implemented |
 | **Auto Night Vehicle Headlights** | Headlights auto-enable at night and auto-disable at daybreak | Implemented in [`Vehicle.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/Vehicle.js) & [`main.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/main.js) | ✅ Implemented |
 | **Street Lamp Night Glow** | Instanced street lamp bulbs illuminate at night | Implemented in [`Props.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/Props.js) | ✅ Implemented |

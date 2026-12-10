@@ -30,6 +30,29 @@ export class StaticColliders {
     return box;
   }
 
+  /** Remove all collider boxes matching a given tag (e.g. 'bridge_barrier'). */
+  removeByTag(tag) {
+    const cs = this.cellSize;
+    let removed = 0;
+    for (let i = this.boxes.length - 1; i >= 0; i--) {
+      const box = this.boxes[i];
+      if (box.tag !== tag) continue;
+      this.boxes.splice(i, 1);
+      removed++;
+      const cx0 = Math.floor(box.minX / cs), cx1 = Math.floor(box.maxX / cs);
+      const cz0 = Math.floor(box.minZ / cs), cz1 = Math.floor(box.maxZ / cs);
+      for (let cx = cx0; cx <= cx1; cx++) {
+        for (let cz = cz0; cz <= cz1; cz++) {
+          const list = this.cells.get(this._key(cx, cz));
+          if (!list) continue;
+          const idx = list.indexOf(box);
+          if (idx !== -1) list.splice(idx, 1);
+        }
+      }
+    }
+    return removed;
+  }
+
   /** Collect boxes overlapping an XZ rectangle (deduplicated). */
   query(minX, minZ, maxX, maxZ, out = []) {
     out.length = 0;
@@ -125,7 +148,7 @@ export class StaticColliders {
    * Ray cast against static boxes using a 2D DDA over the grid.
    * dir must be normalised. Returns {t, nx, ny, nz, box} or null.
    */
-  raycast(ox, oy, oz, dx, dy, dz, maxDist = 200) {
+  raycast(ox, oy, oz, dx, dy, dz, maxDist = 200, ignoreTag = null) {
     const cs = this.cellSize;
     let cx = Math.floor(ox / cs), cz = Math.floor(oz / cs);
     const stepX = dx > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
@@ -146,6 +169,7 @@ export class StaticColliders {
           const b = list[i];
           if (b._stamp === stamp) continue;
           b._stamp = stamp;
+          if (ignoreTag && b.tag === ignoreTag) continue;
           const t = StaticColliders.rayBox(ox, oy, oz, dx, dy, dz, b, best ? best.t : maxDist, n);
           if (t >= 0 && (!best || t < best.t)) best = { t, nx: n.nx, ny: n.ny, nz: n.nz, box: b };
         }

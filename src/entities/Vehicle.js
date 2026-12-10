@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildVehicleModel, VEHICLE_TYPES } from './VehicleModels.js';
 import { clamp, lerp, damp } from '../core/MathUtils.js';
-import { WORLD_LIMIT } from '../world/CityLayout.js';
+import { WORLD_BOUNDS } from '../world/CityLayout.js';
 
 // Full 2D velocity-vector vehicle simulation:
 // - Separate forward speed and lateral slip velocity -> real handbrake drifts & oversteer
@@ -18,7 +18,14 @@ export class Vehicle {
     this.typeKey = typeKey;
     this.spec = VEHICLE_TYPES[typeKey] || VEHICLE_TYPES.sedan;
     this.isPolice = !!this.spec.isPolice;
+    this.isBus = !!this.spec.isBus;
+    this.isCoach = !!this.spec.isCoach;
     this.modelName = this.spec.name;
+    this.doorsOpen = false;
+    this.doorOpenProgress = 0;
+    this.kneelProgress = 0;
+    this.busRouteId = null;
+    this.busPassengers = [];
 
     this.model = buildVehicleModel(typeKey, colorHex);
     this.mesh = this.model.root;
@@ -53,6 +60,12 @@ export class Vehicle {
     this._lastAutoNight = null;
     this.weatherGrip = 1.0;
     this.crashCooldown = 0;
+
+    // Trunk / Pickup Truck Bed Body Storage (GTA 6 interactive cargo)
+    this.trunkBodies = [];
+    this.trunkCapacity = (this.spec.isPickup || typeKey === 'suv' || typeKey === 'van') ? 3 : 2;
+    this.trunkOpenTimer = 0;
+    this.trunkOpenProgress = 0;
 
     this.radius = Math.max(this.spec.width, this.spec.length) * 0.44;
     this.halfW = this.spec.width * 0.5;
@@ -114,6 +127,7 @@ export class Vehicle {
     this.health = 0;
     this.sirenOn = false;
     this.setHeadlights(false);
+    this.ejectAllTrunkBodies(11.5);
     this.model.bodyMat.color.setHex(0x1f1f1f);
     this.model.bodyMat.roughness = 0.95;
     this.model.bodyMat.metalness = 0.1;
@@ -122,6 +136,132 @@ export class Vehicle {
     if (this.audio) this.audio.play('explosion', 1.0);
     if (effects) effects.spawnExplosion(this.position);
     if (typeof onExplode === 'function') onExplode(this);
+  }
+
+  setDoorsOpen(open, playSound = true) {
+    const next = !!open && !this.isDestroyed;
+    if (this.doorsOpen !== next && playSound && this.audio) {
+      this.audio.play(next ? 'busDoor' : 'airBrake', 0.45);
+    }
+    this.doorsOpen = next;
+  }
+
+  updateBusDoorsAndKneel(dt) {
+    if (!this.isBus) return;
+    const target = this.doorsOpen && !this.isDestroyed && Math.abs(this.speed) < 1.2 ? 1 : 0;
+    this.doorOpenProgress = lerp(this.doorOpenProgress, target, damp(7.5, dt));
+    this.kneelProgress = lerp(this.kneelProgress, target, damp(5.0, dt));
+
+    const slideOut = this.doorOpenProgress * 0.13;
+    const slideBack = this.doorOpenProgress * 0.92;
+    if (this.model.doorFrontPivot && this.model.doorFrontBasePos) {
+      this.model.doorFrontPivot.position.set(
+        this.model.doorFrontBasePos.x + slideOut,
+        this.model.doorFrontBasePos.y,
+        this.model.doorFrontBasePos.z + slideBack
+      );
+    }
+    if (this.model.doorRearPivot && this.model.doorRearBasePos) {
+      this.model.doorRearPivot.position.set(
+        this.model.doorRearBasePos.x + slideOut,
+        this.model.doorRearBasePos.y,
+        this.model.doorRearBasePos.z + slideBack
+      );
+    }
+    this.model.bodyGroup.position.y = -this.kneelProgress * 0.07;
+  }
+
+  /** World position right behind the rear bumper / tailgate. */
+  getRearTrunkWorldPos(out = new THREE.Vector3()) {
+    const fwdX = -Math.sin(this.rotationY);
+    const fwdZ = -Math.cos(this.rotationY);
+    const offset = this.halfL + 0.55;
+    out.set(
+      this.position.x - fwdX * offset,
+      this.position.y,
+      this.position.z - fwdZ * offset
+    );
+    return out;
+  }
+
+  /** True if a world position is standing within reach of the rear trunk/tailgate. */
+  isNearRearTrunk(worldPos, maxDist = 2.6) {
+    if (this.isDestroyed || this.isAircraft || this.isHelicopter) return false;
+    if (Math.abs(worldPos.y - this.position.y) > 2.2) return false;
+    const fwdX = -Math.sin(this.rotationY);
+    const fwdZ = -Math.cos(this.rotationY);
+    const rx = this.position.x - fwdX * (this.halfL + 0.45);
+    const rz = this.position.z - fwdZ * (this.halfL + 0.45);
+    const d = Math.hypot(worldPos.x - rx, worldPos.z - rz);
+    return d <= maxDist;
+  }
+
+  triggerTrunkAnimation(duration = 1.2) {
+    this.trunkOpenTimer = Math.max(this.trunkOpenTimer, duration);
+  }
+
+  updateTrunkAnimation(dt) {
+    if (this.trunkOpenTimer > 0) {
+      this.trunkOpenTimer = Math.max(0, this.trunkOpenTimer - dt);
+    }
+    const target = this.trunkOpenTimer > 0 ? 1 : 0;
+    this.trunkOpenProgress = lerp(this.trunkOpenProgress, target, damp(9, dt));
+    if (this.model && this.model.trunkLidPivot) {
+      if (this.spec.isPickup) {
+        // Tailgate swings outward/downward (+X rotation)
+        this.model.trunkLidPivot.rotation.x = this.trunkOpenProgress * 1.42;
+      } else {
+        // Enclosed trunk deck lid lifts upward (-X rotation)
+        this.model.trunkLidPivot.rotation.x = -this.trunkOpenProgress * 0.85;
+      }
+    }
+  }
+
+  stowBodyInTrunk(npc) {
+    if (!npc || this.isDestroyed || this.trunkBodies.length >= this.trunkCapacity) return false;
+    this.trunkBodies.push(npc);
+    npc.state = 'IN_TRUNK';
+    npc.trunkVehicle = this;
+    npc.trunkSlot = this.trunkBodies.length - 1;
+    npc.carriedBy = null;
+    npc.velocity.set(0, 0, 0);
+    // Pickup truck open bed keeps bodies visibly lying in the back; enclosed trunks hide them
+    npc.mesh.visible = !!this.spec.isPickup;
+    this.triggerTrunkAnimation(1.25);
+    return true;
+  }
+
+  removeBodyFromTrunk() {
+    if (!this.trunkBodies.length) return null;
+    const npc = this.trunkBodies.pop();
+    npc.trunkVehicle = null;
+    npc.trunkSlot = -1;
+    npc.mesh.visible = true;
+    this.triggerTrunkAnimation(1.25);
+    return npc;
+  }
+
+  ejectAllTrunkBodies(launchSpeed = 9.5) {
+    while (this.trunkBodies.length > 0) {
+      const npc = this.trunkBodies.pop();
+      npc.trunkVehicle = null;
+      npc.trunkSlot = -1;
+      npc.mesh.visible = true;
+      npc.state = 'RAGDOLL';
+      npc.isDeadThrow = true;
+      npc.stateTimer = 2.0;
+      const angle = Math.random() * Math.PI * 2;
+      npc.position.set(
+        this.position.x + Math.cos(angle) * 0.9,
+        this.position.y + 1.1,
+        this.position.z + Math.sin(angle) * 0.9
+      );
+      npc.velocity.set(
+        Math.cos(angle) * launchSpeed,
+        5.5 + Math.random() * 3.5,
+        Math.sin(angle) * launchSpeed
+      );
+    }
   }
 
   /**
@@ -223,12 +363,28 @@ export class Vehicle {
     this.driftSlip = clamp(slip + (handbrake && Math.abs(vFwd) > 6 ? 0.45 : 0), 0, 1);
 
     // Advance position
-    this.position.x = clamp(this.position.x + this.velocity.x * dt, -WORLD_LIMIT, WORLD_LIMIT);
-    this.position.z = clamp(this.position.z + this.velocity.y * dt, -WORLD_LIMIT, WORLD_LIMIT);
+    this.position.x = clamp(this.position.x + this.velocity.x * dt, WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX);
+    this.position.z = clamp(this.position.z + this.velocity.y * dt, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ);
 
-    // Static building/prop collision check (2 sample circles: front & rear axle)
+    // Static building/prop collision check (3-sphere compound footprint for long buses)
     if (this.colliders) {
-      const hit = this.colliders.resolveCircle(this.position, this.halfW * 1.05, 1.6);
+      let hit = { hit: false, nx: 0, nz: 0 };
+      if (this.isBus) {
+        const offsets = [-3.5, 0, 3.5];
+        const probe = new THREE.Vector3();
+        for (let k = 0; k < offsets.length; k++) {
+          const dOff = offsets[k];
+          probe.set(this.position.x + nFwdX * dOff, this.position.y, this.position.z + nFwdZ * dOff);
+          const h = this.colliders.resolveCircle(probe, this.halfW * 1.02, 2.2);
+          if (h.hit) {
+            this.position.x += probe.x - (this.position.x + nFwdX * dOff);
+            this.position.z += probe.z - (this.position.z + nFwdZ * dOff);
+            hit = h;
+          }
+        }
+      } else {
+        hit = this.colliders.resolveCircle(this.position, this.halfW * 1.05, 1.6);
+      }
       if (hit.hit) {
         // Reflect velocity along normal and damp speed
         const vn = this.velocity.x * hit.nx + this.velocity.y * hit.nz;
@@ -276,8 +432,11 @@ export class Vehicle {
       this.model.wheels[i].spin.rotation.x += spinDelta;
     }
 
-    // Chassis roll & pitch
-    const targetRoll = clamp(-steerInput * speedRatio * 0.095 - (vLat * 0.012), -0.14, 0.14);
+    // Chassis roll & pitch + animated rear trunk lid / tailgate + bus doors/kneel
+    this.updateTrunkAnimation(dt);
+    this.updateBusDoorsAndKneel(dt);
+    const kneelRoll = this.isBus ? -this.kneelProgress * 0.032 : 0;
+    const targetRoll = clamp(-steerInput * speedRatio * 0.095 - (vLat * 0.012) + kneelRoll, -0.14, 0.14);
     const targetPitch = throttle > 0 ? -0.028 : (braking ? 0.045 : 0);
     this.model.bodyGroup.rotation.z = lerp(this.model.bodyGroup.rotation.z, targetRoll, damp(10, dt));
     this.model.bodyGroup.rotation.x = lerp(this.model.bodyGroup.rotation.x, targetPitch, damp(10, dt));
@@ -297,9 +456,21 @@ export class Vehicle {
       this.model.spotLight.visible = hlActive && (this.useSpotLight || this.driver === 'player');
     }
 
-    // Driver visibility
+    // Driver visibility, role sync & subtle steering head turn
     if (this.model.driverGroup) {
-      this.model.driverGroup.visible = this.isOccupied && !this.isDestroyed;
+      const showDriver = this.isOccupied && !this.isDestroyed;
+      this.model.driverGroup.visible = showDriver;
+      if (showDriver) {
+        if (this.model.setDriverRole) {
+          const role = this.driver === 'player'
+            ? 'player'
+            : (this.driver === 'police' ? 'police' : 'civilian');
+          this.model.setDriverRole(role);
+        }
+        if (this.model.driverRig?.head) {
+          this.model.driverRig.head.rotation.y = this.steerAngle * 0.35;
+        }
+      }
     }
 
     // Police lightbar flash
@@ -365,6 +536,7 @@ export class Vehicle {
       for (let j = i + 1; j < n; j++) {
         const b = vehicles[j];
         if (!b || !b.mesh.visible) continue;
+        if (Math.abs(b.position.y - a.position.y) > 2.8) continue;
         const dx = b.position.x - a.position.x;
         const dz = b.position.z - a.position.z;
         const minDist = (a.halfW + b.halfW) * 1.35;
@@ -373,11 +545,15 @@ export class Vehicle {
 
         const d = Math.sqrt(d2);
         const nx = dx / d, nz = dz / d;
-        const overlap = (minDist - d) * 0.52;
-        a.position.x -= nx * overlap;
-        a.position.z -= nz * overlap;
-        b.position.x += nx * overlap;
-        b.position.z += nz * overlap;
+        const massA = a.isBus ? 4.5 : 1.0;
+        const massB = b.isBus ? 4.5 : 1.0;
+        const shareA = massB / (massA + massB);
+        const shareB = massA / (massA + massB);
+        const overlap = (minDist - d) * 1.04;
+        a.position.x -= nx * overlap * shareA;
+        a.position.z -= nz * overlap * shareA;
+        b.position.x += nx * overlap * shareB;
+        b.position.z += nz * overlap * shareB;
         a.mesh.position.copy(a.position);
         b.mesh.position.copy(b.position);
 
@@ -386,11 +562,11 @@ export class Vehicle {
         const rvz = b.velocity.y - a.velocity.y;
         const relN = rvx * nx + rvz * nz;
         if (relN < 0) {
-          const jImp = -relN * 0.65;
-          a.velocity.x -= nx * jImp;
-          a.velocity.y -= nz * jImp;
-          b.velocity.x += nx * jImp;
-          b.velocity.y += nz * jImp;
+          const jImp = -relN * 1.25;
+          a.velocity.x -= nx * jImp * shareA;
+          a.velocity.y -= nz * jImp * shareA;
+          b.velocity.x += nx * jImp * shareB;
+          b.velocity.y += nz * jImp * shareB;
 
           const impact = -relN;
           if (impact > 5) {

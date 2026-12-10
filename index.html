@@ -73,7 +73,8 @@
         <input type="text" id="mp-chat-input" maxlength="80" placeholder="Type message and press Enter..." autocomplete="off" />
       </div>
 
-      <!-- Center Bottom: Interactive Prompts -->
+      <!-- Center Bottom: Interactive Prompts & Pedestrian Speech Subtitles -->
+      <div id="npc-speech-subtitle" class="npc-speech-subtitle"></div>
       <div class="action-prompt" id="action-prompt">
         <span class="prompt-key">[F]</span> <span class="prompt-text">ENTER VEHICLE</span>
       </div>
@@ -131,6 +132,12 @@
           <div class="radio-track" id="radio-track">Outrun Sunset - Synthwave Radio</div>
         </div>
       </div>
+
+      <!-- Browser Local Storage Auto-Save Indicator -->
+      <div id="save-indicator" class="save-indicator save-indicator-hidden">
+        <span class="save-icon">💾</span>
+        <span class="save-label" id="save-indicator-text">GAME SAVED</span>
+      </div>
     </div>
 
     <!-- Start / Title Screen -->
@@ -150,7 +157,7 @@
           <div class="control-item"><span class="badge">R-CLICK</span> Aim Weapon</div>
           <div class="control-item"><span class="badge">F</span> Enter / Hijack / Exit</div>
           <div class="control-item"><span class="badge">SPACE</span> Jump / Handbrake</div>
-          <div class="control-item"><span class="badge">1-5</span> Switch Weapons</div>
+          <div class="control-item"><span class="badge">1-6</span> Switch Weapons (RPG)</div>
           <div class="control-item"><span class="badge">R</span> Reload Weapon</div>
           <div class="control-item"><span class="badge">Q</span> Radio Station</div>
           <div class="control-item"><span class="badge">E</span> Car Horn / Siren</div>
@@ -173,8 +180,14 @@
           <button type="button" id="mp-copy-link-btn" class="mp-copy-btn" title="Copy room invite URL">🔗 INVITE LINK</button>
         </div>
 
+        <div id="start-save-banner" class="start-save-banner" style="display: none;">
+          <span class="save-banner-badge">💾 SAVED GAME</span>
+          <span id="start-save-details">WALLET: $2,500 • MISSIONS: 0 / 3 COMPLETED</span>
+        </div>
+
         <div class="mode-buttons-row">
           <button id="start-story-btn" class="gta-button story-btn">🎬 STORY MODE (SOLO)</button>
+          <button id="new-game-btn" class="gta-button restart-btn" style="display: none;">🔄 NEW GAME</button>
           <button id="start-mp-btn" class="gta-button neon-glow mp-btn">🌐 MULTIPLAYER ONLINE</button>
         </div>
         <div class="settings-quick">
@@ -199,7 +212,7 @@
           <div><span>F</span> Enter / Hijack / Exit Vehicle</div>
           <div><span>Left Click</span> Punch / Shoot Weapon</div>
           <div><span>Right Click</span> Aim Weapon</div>
-          <div><span>1 - 5 / Scroll</span> Switch Fists / Pistol / SMG / Shotgun / Rifle</div>
+          <div><span>1 - 6 / Scroll</span> Switch Fists / Pistol / SMG / Shotgun / Rifle / RPG</div>
           <div><span>R</span> Reload Weapon</div>
           <div><span>Q</span> Change Radio Station (in car)</div>
           <div><span>E</span> Car Horn / Police Siren</div>
@@ -210,10 +223,16 @@
           <div><span>B</span> Replay Prison Release Intro Cutscene</div>
           <div><span>Esc / P</span> Pause / Resume</div>
         </div>
+        <div class="pause-save-status" id="pause-save-status">
+          <span class="pause-save-icon">💾</span>
+          <span class="pause-save-text">BROWSER LOCAL STORAGE: <b id="pause-save-cash">$2,500</b> • <b id="pause-save-missions">0 / 3 MISSIONS</b></span>
+        </div>
         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
           <button id="resume-btn" class="gta-button">RESUME GAME</button>
+          <button id="manual-save-btn" class="gta-button" style="background:linear-gradient(135deg,#f39c12,#e67e22);box-shadow:0 0 18px rgba(243,156,18,0.45);">💾 SAVE GAME</button>
           <button id="next-mission-btn" class="gta-button" style="background:linear-gradient(135deg,#2ecc71,#27ae60);box-shadow:0 0 18px rgba(46,204,113,0.45);">NEXT MISSION [M]</button>
           <button id="replay-cutscene-btn" class="gta-button" style="background:linear-gradient(135deg,#00b4db,#0083b0);box-shadow:0 0 18px rgba(0,180,219,0.45);">REPLAY CUTSCENE [B]</button>
+          <button id="reset-progress-btn" class="gta-button" style="background:linear-gradient(135deg,#e74c3c,#c0392b);box-shadow:0 0 18px rgba(231,76,60,0.45);font-size:12px;padding:10px 18px;">🗑️ RESET SAVE</button>
         </div>
       </div>
     </div>

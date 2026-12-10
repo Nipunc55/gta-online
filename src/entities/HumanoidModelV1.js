@@ -108,9 +108,10 @@ export function createHumanoidV1(opts = {}) {
   rightArm.add(rightArmMesh);
   torso.add(rightArm);
 
-  // Weapon hand socket (points along local -Z when rightArm is raised by +PI/2 around X)
+  // Weapon hand socket (rotated so weapons point forward along -Z when aiming)
   const weaponSocket = new THREE.Group();
-  weaponSocket.position.set(0, -0.50, -0.06);
+  weaponSocket.position.set(0, -0.50, -0.035);
+  weaponSocket.rotation.x = -Math.PI / 2;
   rightArm.add(weaponSocket);
 
   // Legs (hip pivots at y = 0.76)
@@ -150,11 +151,27 @@ export function createHumanoidV1(opts = {}) {
 
 /** Animate V1 humanoid limbs given speed/aim/punch states. */
 export function animateHumanoidV1(rig, dt, state) {
-  const { moving, sprinting, aiming, aimPitch = 0, punchTimer = 0 } = state;
+  const {
+    moving,
+    sprinting,
+    aiming,
+    aimPitch = 0,
+    punchTimer = 0,
+    sitting = false,
+    checkingPhone = false,
+    handsUp = false,
+    talking = false
+  } = state;
   rig._animTime = (rig._animTime || 0) + (moving ? dt * (sprinting ? 13 : 8) : dt * 2.5);
   const t = rig._animTime;
 
-  if (moving) {
+  if (sitting) {
+    rig.leftLeg.rotation.x = Math.PI / 2;
+    rig.rightLeg.rotation.x = Math.PI / 2;
+    rig.torso.position.y = 0.58;
+    rig.leftArm.rotation.set(0.3, 0, 0);
+    rig.rightArm.rotation.set(0.3, 0, 0);
+  } else if (moving) {
     const amp = sprinting ? 0.85 : 0.55;
     const s = Math.sin(t) * amp;
     rig.leftLeg.rotation.x = s;
@@ -189,6 +206,14 @@ export function animateHumanoidV1(rig, dt, state) {
     const p = Math.sin(punchTimer * Math.PI);
     rig.rightArm.rotation.x = p * 1.55;
     rig.rightArm.position.z = -p * 0.22;
+  } else if (handsUp) {
+    rig.leftArm.rotation.x = 2.65;
+    rig.rightArm.rotation.x = 2.65;
+  } else if (checkingPhone) {
+    rig.rightArm.rotation.x = 0.72;
+    rig.rightArm.rotation.y = -0.3;
+  } else if (talking) {
+    rig.rightArm.rotation.x = 0.45 + Math.sin(t * 3) * 0.2;
   } else {
     rig.rightArm.position.z = 0;
   }

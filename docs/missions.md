@@ -5,7 +5,9 @@ This document specifies the mission structure, progression loops, financial econ
 
 ## Source Files & Hooks
 - Economy & Cash State: [`src/entities/Player.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/Player.js)
+- Browser Local Storage Persistence: [`src/core/SaveManager.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/SaveManager.js)
 - Global Event Bus: [`src/core/EventBus.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/EventBus.js)
+- Mission Lifecycle & Coordinator: [`src/missions/MissionManager.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/missions/MissionManager.js)
 - Map Landmarks & Zones: [`src/world/CityLayout.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/CityLayout.js), [`src/world/CityGenerator.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/CityGenerator.js)
 - HUD & Action Prompts: [`src/ui/HUD.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/HUD.js)
 
@@ -130,14 +132,33 @@ export class Mission {
 | **NPC Cash Drops** | \$45 Civilians / \$120 Gangsters | Implemented in [`PedestrianSystem.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/PedestrianSystem.js) | ✅ Implemented |
 | **Interactive World Triggers** | Ammu-Nation, Safehouse & Hospital zones | Implemented in [`main.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/main.js) & [`MissionManager.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/missions/MissionManager.js) | ✅ Implemented |
 | **HUD Action Prompts & EventBus** | Prompts, Live Comms & Mission Banner | Implemented in [`HUD.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/HUD.js), [`MissionManager.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/missions/MissionManager.js) & [`EventBus.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/EventBus.js) | ✅ Implemented |
+| **Browser Local Storage Save System** | Auto-save cash & completed missions | Implemented in [`SaveManager.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/SaveManager.js) (key `vice_city_save_v1`), Start Screen Resume & Pause Save/Reset UI | ✅ Implemented |
 
 ---
 
 ## Completed & Remaining Items
 
+- [x] **Browser Local Storage Save System**: Persistent user progress in `localStorage` storing player wallet balance (money), completed story & side missions, and story checkpoint. Features debounced auto-saving on cash changes, immediate saves on mission completions and tab close, HUD auto-save badge, start screen "CONTINUE STORY" vs "NEW GAME" launcher, and pause menu manual save & reset options.
 - [x] **Core Mission Engine**: Created [`src/missions/Mission.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/missions/Mission.js), [`src/missions/MissionManager.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/missions/MissionManager.js), and [`src/missions/WaypointMarker.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/missions/WaypointMarker.js).
 - [x] **Story Trilogy ("Out on Bail")**: Implemented `Mission1_FreshOut`, `Mission2_ArmedAndReady`, and `Mission3_PaybackPursuit` with 5 multi-shot cinematic cutscenes.
 - [x] **Street Race Mission**: Implemented `Mission4_StreetSprint` timed 6-checkpoint race through glowing 3D waypoints with timer HUD and \$5,000 payout.
 - [x] **Gang Stronghold Heist**: Implemented Vipers Eastside Compound assault, 5 armed syndicate guards with 3D overhead target markers, golden contraband briefcase pickup, and 2-star police pursuit evasion.
 - [x] **Pay'n'Spray Auto Shop**: Added Westside Pay'n'Spray garage in `Block [1, 2]` (`[-225, -163.5]`) that repairs vehicles and clears wanted stars.
+- [x] **Chapter 2 — "VIP Extraction" (`Mission6_VIPExtraction`)**: Lamar's kidnapping contract targeting Don Salvatore Moretti's daughter Isabella outside Vice Galleria Mall (`Block [3, 3]`), featuring `Bravado Rumpo Van` (`van`), `Dundreary Stretch Limo` (`limo`), multi-shot van ambush & safehouse finale cutscenes, 3-star police pursuit + armed Moretti bodyguards, and \$25,000 payout.
+- [x] **Chapter 2 — "Skyhammer Pursuit" (`Mission7_SkyhammerPursuit`)**: High-speed aerial gunship chase mission where the player boards an armed machine-gun helicopter (`police_maverick` on Precinct 04 Helipad or `hunter`), intercepts Enzo "The Ghost" Conti's armored matte-gold `Pegassi Infernus SV` and two `Baller SUV` escorts fleeing across Los Santos and the Ocean Bay Suspension Bridge toward Escobar International Airport, shreds the convoy with parallax-converged twin rotary machine guns, and lands at the extraction helipad for a \$35,000 payout.
 - [ ] **Taxi Courier Mission**: Optional future side-activity for passenger fares.
+
+---
+
+## Named Story Characters & Relationships
+
+| Character | Role | Relationship to Protagonist (`YOU` / `Inmate #40892`) |
+|---|---|---|
+| **Inmate #40892 (`YOU`)** | Playable protagonist | Freshly released from Precinct 04 Penitentiary after 5 years; reclaiming Vice City with Lamar. |
+| **Lamar Davis** | Crime partner & mission handler | Longtime partner; hosts the Downtown Safehouse (`Block [4, 5]`), provides the Cheetah GT, and assigns jobs (Vipers Heist, Street Sprint, Ocean Bay Crossing, VIP Extraction). |
+| **Marcus** | Arms dealer (`Ammu-Nation`, `Block [4, 2]`) | Trusted weapon supplier connected through Lamar. |
+| **Warden Torres** | Precinct 04 Penitentiary Warden | Former jailer overseeing release in the opening prologue. |
+| **Viper Syndicate** | Rival gang (`Block [6, 3]`) | Chapter 1 antagonists who raided your shared \$50K stash. |
+| **Don Salvatore Moretti** | Mafia Boss (Moretti Crime Family) | Chapter 2 antagonist; arrives at Vice Galleria Mall in a Stretch Limo before your van ambush. |
+| **Isabella Moretti** | Mafia Boss's Daughter | High-value kidnapping target snatched in the black Rumpo Van for \$25,000 ransom leverage. |
+| **Enzo "The Ghost" Conti** | Moretti Cartel Underboss | Primary target of *Skyhammer Pursuit* (`Mission7_SkyhammerPursuit`), fleeing in an armored matte-gold Pegassi Infernus SV escorted by two cartel Baller SUVs. |

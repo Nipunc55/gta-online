@@ -1,0 +1,1413 @@
+{
+  "version": 1,
+  "name": "El Palacio Perdido (Cartel HQ)",
+  "bounds": {
+    "minX": -24.5,
+    "maxX": 24.5,
+    "minZ": -24.5,
+    "maxZ": 24.5
+  },
+  "floors": [
+    {
+      "name": "1F",
+      "minX": -15.0,
+      "maxX": 15.0,
+      "minZ": -13.0,
+      "maxZ": 13.0,
+      "y": 9.15,
+      "holes": []
+    },
+    {
+      "name": "2F",
+      "minX": -15.0,
+      "maxX": 15.0,
+      "minZ": -13.0,
+      "maxZ": 13.0,
+      "y": 13.65,
+      "holes": [
+        {
+          "minX": -4.5,
+          "maxX": 4.5,
+          "minZ": -4.0,
+          "maxZ": 4.0
+        },
+        {
+          "minX": 10.2,
+          "maxX": 14.5,
+          "minZ": -6.5,
+          "maxZ": 2.8
+        }
+      ]
+    },
+    {
+      "name": "2F_Balcony",
+      "minX": -8.0,
+      "maxX": 8.0,
+      "minZ": -16.0,
+      "maxZ": -13.0,
+      "y": 13.65,
+      "holes": []
+    },
+    {
+      "name": "3F",
+      "minX": -15.0,
+      "maxX": 15.0,
+      "minZ": -13.0,
+      "maxZ": 13.0,
+      "y": 18.15,
+      "holes": [
+        {
+          "minX": -14.5,
+          "maxX": -10.2,
+          "minZ": -3.8,
+          "maxZ": 5.5
+        }
+      ]
+    },
+    {
+      "name": "3F_Terrace",
+      "minX": -10.0,
+      "maxX": 10.0,
+      "minZ": -16.2,
+      "maxZ": -13.0,
+      "y": 18.15,
+      "holes": []
+    },
+    {
+      "name": "ROOF",
+      "minX": -15.0,
+      "maxX": 15.0,
+      "minZ": -13.0,
+      "maxZ": 13.0,
+      "y": 22.65,
+      "holes": [
+        {
+          "minX": 10.2,
+          "maxX": 14.5,
+          "minZ": -6.5,
+          "maxZ": 2.8
+        }
+      ]
+    }
+  ],
+  "ramps": [
+    {
+      "name": "Stair_1F_2F",
+      "minX": 10.35,
+      "maxX": 14.05,
+      "zStart": -6.0,
+      "zEnd": 3.0,
+      "yStart": 9.15,
+      "yEnd": 13.65
+    },
+    {
+      "name": "Stair_2F_3F",
+      "minX": -14.05,
+      "maxX": -10.35,
+      "zStart": 5.0,
+      "zEnd": -4.0,
+      "yStart": 13.65,
+      "yEnd": 18.15
+    },
+    {
+      "name": "Stair_3F_ROOF",
+      "minX": 10.35,
+      "maxX": 14.05,
+      "zStart": -6.0,
+      "zEnd": 3.0,
+      "yStart": 18.15,
+      "yEnd": 22.65
+    }
+  ],
+  "colliders": [
+    {
+      "name": "COL_Court_NW",
+      "minX": -24.0,
+      "minY": 9.0,
+      "minZ": -24.0,
+      "maxX": -5.0,
+      "maxY": 11.4,
+      "maxZ": -23.1
+    },
+    {
+      "name": "COL_Court_NE",
+      "minX": 5.0,
+      "minY": 9.0,
+      "minZ": -24.0,
+      "maxX": 24.0,
+      "maxY": 11.4,
+      "maxZ": -23.1
+    },
+    {
+      "name": "COL_Court_S",
+      "minX": -24.0,
+      "minY": 9.0,
+      "minZ": 23.1,
+      "maxX": 24.0,
+      "maxY": 11.4,
+      "maxZ": 24.0
+    },
+    {
+      "name": "COL_Court_W",
+      "minX": -24.0,
+      "minY": 9.0,
+      "minZ": -23.1,
+      "maxX": -23.1,
+      "maxY": 11.4,
+      "maxZ": 23.1
+    },
+    {
+      "name": "COL_Court_E",
+      "minX": 23.1,
+      "minY": 9.0,
+      "minZ": -23.1,
+      "maxX": 24.0,
+      "maxY": 11.4,
+      "maxZ": 23.1
+    },
+    {
+      "name": "COL_Court_Sandbag_W",
+      "minX": -8.5,
+      "minY": 9.0,
+      "minZ": -17.8,
+      "maxX": -5.0,
+      "maxY": 10.1,
+      "maxZ": -16.7
+    },
+    {
+      "name": "COL_Court_Sandbag_E",
+      "minX": 5.0,
+      "minY": 9.0,
+      "minZ": -17.8,
+      "maxX": 8.5,
+      "maxY": 10.1,
+      "maxZ": -16.7
+    },
+    {
+      "name": "COL_1F_N_P0",
+      "minX": -15.0,
+      "minY": 9.15,
+      "minZ": -13.3,
+      "maxX": -11.5,
+      "maxY": 13.4,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_1F_N_S1",
+      "minX": -11.5,
+      "minY": 9.15,
+      "minZ": -13.3,
+      "maxX": -8.5,
+      "maxY": 10.3,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_1F_N_P2",
+      "minX": -8.5,
+      "minY": 9.15,
+      "minZ": -13.3,
+      "maxX": -3.5,
+      "maxY": 13.4,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_1F_N_P4",
+      "minX": 3.5,
+      "minY": 9.15,
+      "minZ": -13.3,
+      "maxX": 8.5,
+      "maxY": 13.4,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_1F_N_S5",
+      "minX": 8.5,
+      "minY": 9.15,
+      "minZ": -13.3,
+      "maxX": 11.5,
+      "maxY": 10.3,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_1F_N_End",
+      "minX": 11.5,
+      "minY": 9.15,
+      "minZ": -13.3,
+      "maxX": 15.0,
+      "maxY": 13.4,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_1F_S_P0",
+      "minX": -15.0,
+      "minY": 9.15,
+      "minZ": 12.7,
+      "maxX": -11.5,
+      "maxY": 13.4,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_1F_S_S1",
+      "minX": -11.5,
+      "minY": 9.15,
+      "minZ": 12.7,
+      "maxX": -8.5,
+      "maxY": 10.3,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_1F_S_P2",
+      "minX": -8.5,
+      "minY": 9.15,
+      "minZ": 12.7,
+      "maxX": -3.0,
+      "maxY": 13.4,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_1F_S_P4",
+      "minX": 3.0,
+      "minY": 9.15,
+      "minZ": 12.7,
+      "maxX": 8.5,
+      "maxY": 13.4,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_1F_S_S5",
+      "minX": 8.5,
+      "minY": 9.15,
+      "minZ": 12.7,
+      "maxX": 11.5,
+      "maxY": 10.3,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_1F_S_End",
+      "minX": 11.5,
+      "minY": 9.15,
+      "minZ": 12.7,
+      "maxX": 15.0,
+      "maxY": 13.4,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_1F_W_P0",
+      "minX": -15.3,
+      "minY": 9.15,
+      "minZ": -12.7,
+      "maxX": -14.7,
+      "maxY": 13.4,
+      "maxZ": -9.0
+    },
+    {
+      "name": "COL_1F_W_S1",
+      "minX": -15.3,
+      "minY": 9.15,
+      "minZ": -9.0,
+      "maxX": -14.7,
+      "maxY": 10.3,
+      "maxZ": -6.0
+    },
+    {
+      "name": "COL_1F_W_P2",
+      "minX": -15.3,
+      "minY": 9.15,
+      "minZ": -6.0,
+      "maxX": -14.7,
+      "maxY": 13.4,
+      "maxZ": -1.5
+    },
+    {
+      "name": "COL_1F_W_S3",
+      "minX": -15.3,
+      "minY": 9.15,
+      "minZ": -1.5,
+      "maxX": -14.7,
+      "maxY": 10.3,
+      "maxZ": 1.5
+    },
+    {
+      "name": "COL_1F_W_P4",
+      "minX": -15.3,
+      "minY": 9.15,
+      "minZ": 1.5,
+      "maxX": -14.7,
+      "maxY": 13.4,
+      "maxZ": 6.0
+    },
+    {
+      "name": "COL_1F_W_S5",
+      "minX": -15.3,
+      "minY": 9.15,
+      "minZ": 6.0,
+      "maxX": -14.7,
+      "maxY": 10.3,
+      "maxZ": 9.0
+    },
+    {
+      "name": "COL_1F_W_End",
+      "minX": -15.3,
+      "minY": 9.15,
+      "minZ": 9.0,
+      "maxX": -14.7,
+      "maxY": 13.4,
+      "maxZ": 12.7
+    },
+    {
+      "name": "COL_1F_E_P0",
+      "minX": 14.7,
+      "minY": 9.15,
+      "minZ": -12.7,
+      "maxX": 15.3,
+      "maxY": 13.4,
+      "maxZ": -9.5
+    },
+    {
+      "name": "COL_1F_E_S1",
+      "minX": 14.7,
+      "minY": 9.15,
+      "minZ": -9.5,
+      "maxX": 15.3,
+      "maxY": 10.3,
+      "maxZ": -7.2
+    },
+    {
+      "name": "COL_1F_E_P2",
+      "minX": 14.7,
+      "minY": 9.15,
+      "minZ": -7.2,
+      "maxX": 15.3,
+      "maxY": 13.4,
+      "maxZ": 5.0
+    },
+    {
+      "name": "COL_1F_E_S3",
+      "minX": 14.7,
+      "minY": 9.15,
+      "minZ": 5.0,
+      "maxX": 15.3,
+      "maxY": 10.3,
+      "maxZ": 8.5
+    },
+    {
+      "name": "COL_1F_E_End",
+      "minX": 14.7,
+      "minY": 9.15,
+      "minZ": 8.5,
+      "maxX": 15.3,
+      "maxY": 13.4,
+      "maxZ": 12.7
+    },
+    {
+      "name": "COL_2F_N_P0",
+      "minX": -15.0,
+      "minY": 13.65,
+      "minZ": -13.3,
+      "maxX": -11.5,
+      "maxY": 17.9,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_2F_N_S1",
+      "minX": -11.5,
+      "minY": 13.65,
+      "minZ": -13.3,
+      "maxX": -8.5,
+      "maxY": 14.75,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_2F_N_P2",
+      "minX": -8.5,
+      "minY": 13.65,
+      "minZ": -13.3,
+      "maxX": -2.5,
+      "maxY": 17.9,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_2F_N_P4",
+      "minX": 2.5,
+      "minY": 13.65,
+      "minZ": -13.3,
+      "maxX": 8.5,
+      "maxY": 17.9,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_2F_N_S5",
+      "minX": 8.5,
+      "minY": 13.65,
+      "minZ": -13.3,
+      "maxX": 11.5,
+      "maxY": 14.75,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_2F_N_End",
+      "minX": 11.5,
+      "minY": 13.65,
+      "minZ": -13.3,
+      "maxX": 15.0,
+      "maxY": 17.9,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_2F_S_P0",
+      "minX": -15.0,
+      "minY": 13.65,
+      "minZ": 12.7,
+      "maxX": -9.0,
+      "maxY": 17.9,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_2F_S_S1",
+      "minX": -9.0,
+      "minY": 13.65,
+      "minZ": 12.7,
+      "maxX": -6.0,
+      "maxY": 14.75,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_2F_S_P2",
+      "minX": -6.0,
+      "minY": 13.65,
+      "minZ": 12.7,
+      "maxX": 3.0,
+      "maxY": 17.9,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_2F_S_S3",
+      "minX": 3.0,
+      "minY": 13.65,
+      "minZ": 12.7,
+      "maxX": 6.0,
+      "maxY": 14.75,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_2F_S_End",
+      "minX": 6.0,
+      "minY": 13.65,
+      "minZ": 12.7,
+      "maxX": 15.0,
+      "maxY": 17.9,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_2F_W_P0",
+      "minX": -15.3,
+      "minY": 13.65,
+      "minZ": -12.7,
+      "maxX": -14.7,
+      "maxY": 17.9,
+      "maxZ": -9.0
+    },
+    {
+      "name": "COL_2F_W_S1",
+      "minX": -15.3,
+      "minY": 13.65,
+      "minZ": -9.0,
+      "maxX": -14.7,
+      "maxY": 14.75,
+      "maxZ": -6.0
+    },
+    {
+      "name": "COL_2F_W_P2",
+      "minX": -15.3,
+      "minY": 13.65,
+      "minZ": -6.0,
+      "maxX": -14.7,
+      "maxY": 17.9,
+      "maxZ": 6.0
+    },
+    {
+      "name": "COL_2F_W_S3",
+      "minX": -15.3,
+      "minY": 13.65,
+      "minZ": 6.0,
+      "maxX": -14.7,
+      "maxY": 14.75,
+      "maxZ": 9.0
+    },
+    {
+      "name": "COL_2F_W_End",
+      "minX": -15.3,
+      "minY": 13.65,
+      "minZ": 9.0,
+      "maxX": -14.7,
+      "maxY": 17.9,
+      "maxZ": 12.7
+    },
+    {
+      "name": "COL_2F_E_P0",
+      "minX": 14.7,
+      "minY": 13.65,
+      "minZ": -12.7,
+      "maxX": 15.3,
+      "maxY": 17.9,
+      "maxZ": -9.5
+    },
+    {
+      "name": "COL_2F_E_S1",
+      "minX": 14.7,
+      "minY": 13.65,
+      "minZ": -9.5,
+      "maxX": 15.3,
+      "maxY": 14.75,
+      "maxZ": -7.2
+    },
+    {
+      "name": "COL_2F_E_P2",
+      "minX": 14.7,
+      "minY": 13.65,
+      "minZ": -7.2,
+      "maxX": 15.3,
+      "maxY": 17.9,
+      "maxZ": 6.0
+    },
+    {
+      "name": "COL_2F_E_S3",
+      "minX": 14.7,
+      "minY": 13.65,
+      "minZ": 6.0,
+      "maxX": 15.3,
+      "maxY": 14.75,
+      "maxZ": 9.0
+    },
+    {
+      "name": "COL_2F_E_End",
+      "minX": 14.7,
+      "minY": 13.65,
+      "minZ": 9.0,
+      "maxX": 15.3,
+      "maxY": 17.9,
+      "maxZ": 12.7
+    },
+    {
+      "name": "COL_3F_N_P0",
+      "minX": -15.0,
+      "minY": 18.15,
+      "minZ": -13.3,
+      "maxX": -11.5,
+      "maxY": 22.4,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_3F_N_S1",
+      "minX": -11.5,
+      "minY": 18.15,
+      "minZ": -13.3,
+      "maxX": -8.5,
+      "maxY": 19.25,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_3F_N_P2",
+      "minX": -8.5,
+      "minY": 18.15,
+      "minZ": -13.3,
+      "maxX": -2.5,
+      "maxY": 22.4,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_3F_N_P4",
+      "minX": 2.5,
+      "minY": 18.15,
+      "minZ": -13.3,
+      "maxX": 8.5,
+      "maxY": 22.4,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_3F_N_S5",
+      "minX": 8.5,
+      "minY": 18.15,
+      "minZ": -13.3,
+      "maxX": 11.5,
+      "maxY": 19.25,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_3F_N_End",
+      "minX": 11.5,
+      "minY": 18.15,
+      "minZ": -13.3,
+      "maxX": 15.0,
+      "maxY": 22.4,
+      "maxZ": -12.7
+    },
+    {
+      "name": "COL_3F_S_P0",
+      "minX": -15.0,
+      "minY": 18.15,
+      "minZ": 12.7,
+      "maxX": -4.0,
+      "maxY": 22.4,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_3F_S_S1",
+      "minX": -4.0,
+      "minY": 18.15,
+      "minZ": 12.7,
+      "maxX": 4.0,
+      "maxY": 19.25,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_3F_S_P2",
+      "minX": 4.0,
+      "minY": 18.15,
+      "minZ": 12.7,
+      "maxX": 7.5,
+      "maxY": 22.4,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_3F_S_S3",
+      "minX": 7.5,
+      "minY": 18.15,
+      "minZ": 12.7,
+      "maxX": 11.0,
+      "maxY": 19.25,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_3F_S_End",
+      "minX": 11.0,
+      "minY": 18.15,
+      "minZ": 12.7,
+      "maxX": 15.0,
+      "maxY": 22.4,
+      "maxZ": 13.3
+    },
+    {
+      "name": "COL_3F_W_P0",
+      "minX": -15.3,
+      "minY": 18.15,
+      "minZ": -12.7,
+      "maxX": -14.7,
+      "maxY": 22.4,
+      "maxZ": -9.5
+    },
+    {
+      "name": "COL_3F_W_S1",
+      "minX": -15.3,
+      "minY": 18.15,
+      "minZ": -9.5,
+      "maxX": -14.7,
+      "maxY": 19.25,
+      "maxZ": -6.5
+    },
+    {
+      "name": "COL_3F_W_End",
+      "minX": -15.3,
+      "minY": 18.15,
+      "minZ": -6.5,
+      "maxX": -14.7,
+      "maxY": 22.4,
+      "maxZ": 12.7
+    },
+    {
+      "name": "COL_3F_E_P0",
+      "minX": 14.7,
+      "minY": 18.15,
+      "minZ": -12.7,
+      "maxX": 15.3,
+      "maxY": 22.4,
+      "maxZ": -9.5
+    },
+    {
+      "name": "COL_3F_E_S1",
+      "minX": 14.7,
+      "minY": 18.15,
+      "minZ": -9.5,
+      "maxX": 15.3,
+      "maxY": 19.25,
+      "maxZ": -7.2
+    },
+    {
+      "name": "COL_3F_E_P2",
+      "minX": 14.7,
+      "minY": 18.15,
+      "minZ": -7.2,
+      "maxX": 15.3,
+      "maxY": 22.4,
+      "maxZ": 5.5
+    },
+    {
+      "name": "COL_3F_E_S3",
+      "minX": 14.7,
+      "minY": 18.15,
+      "minZ": 5.5,
+      "maxX": 15.3,
+      "maxY": 19.25,
+      "maxZ": 9.5
+    },
+    {
+      "name": "COL_3F_E_End",
+      "minX": 14.7,
+      "minY": 18.15,
+      "minZ": 9.5,
+      "maxX": 15.3,
+      "maxY": 22.4,
+      "maxZ": 12.7
+    },
+    {
+      "name": "COL_1F_Pillar_-4.6_-4.1",
+      "minX": -4.95,
+      "minY": 9.15,
+      "minZ": -4.45,
+      "maxX": -4.25,
+      "maxY": 13.4,
+      "maxZ": -3.75
+    },
+    {
+      "name": "COL_1F_Pillar_-4.6_4.1",
+      "minX": -4.95,
+      "minY": 9.15,
+      "minZ": 3.75,
+      "maxX": -4.25,
+      "maxY": 13.4,
+      "maxZ": 4.45
+    },
+    {
+      "name": "COL_1F_Pillar_4.6_-4.1",
+      "minX": 4.25,
+      "minY": 9.15,
+      "minZ": -4.45,
+      "maxX": 4.95,
+      "maxY": 13.4,
+      "maxZ": -3.75
+    },
+    {
+      "name": "COL_1F_Pillar_4.6_4.1",
+      "minX": 4.25,
+      "minY": 9.15,
+      "minZ": 3.75,
+      "maxX": 4.95,
+      "maxY": 13.4,
+      "maxZ": 4.45
+    },
+    {
+      "name": "COL_1F_LabTable_0",
+      "minX": -12.0,
+      "minY": 9.15,
+      "minZ": -8.15,
+      "maxX": -6.2,
+      "maxY": 10.4,
+      "maxZ": -6.85
+    },
+    {
+      "name": "COL_1F_LabTable_1",
+      "minX": -12.0,
+      "minY": 9.15,
+      "minZ": -2.15,
+      "maxX": -6.2,
+      "maxY": 10.4,
+      "maxZ": -0.85
+    },
+    {
+      "name": "COL_1F_LabTable_2",
+      "minX": -12.0,
+      "minY": 9.15,
+      "minZ": 3.85,
+      "maxX": -6.2,
+      "maxY": 10.4,
+      "maxZ": 5.15
+    },
+    {
+      "name": "COL_1F_Barrels_W",
+      "minX": -14.4,
+      "minY": 9.15,
+      "minZ": -11.4,
+      "maxX": -13.2,
+      "maxY": 10.4,
+      "maxZ": 9.4
+    },
+    {
+      "name": "COL_1F_GuardDesk",
+      "minX": -8.4,
+      "minY": 9.15,
+      "minZ": -10.4,
+      "maxX": -5.4,
+      "maxY": 10.35,
+      "maxZ": -8.8
+    },
+    {
+      "name": "COL_1F_LobbySandbag",
+      "minX": -2.2,
+      "minY": 9.15,
+      "minZ": -7.2,
+      "maxX": 2.2,
+      "maxY": 10.15,
+      "maxZ": -6.3
+    },
+    {
+      "name": "COL_1F_Crate_A",
+      "minX": 6.2,
+      "minY": 9.15,
+      "minZ": 7.0,
+      "maxX": 9.4,
+      "maxY": 10.75,
+      "maxZ": 9.6
+    },
+    {
+      "name": "COL_1F_Crate_B",
+      "minX": 10.2,
+      "minY": 9.15,
+      "minZ": 8.2,
+      "maxX": 13.6,
+      "maxY": 10.55,
+      "maxZ": 11.4
+    },
+    {
+      "name": "COL_1F_ArmoryTable",
+      "minX": 6.4,
+      "minY": 9.15,
+      "minZ": 10.6,
+      "maxX": 9.6,
+      "maxY": 10.25,
+      "maxZ": 11.8
+    },
+    {
+      "name": "COL_2F_Atr_N",
+      "minX": -4.62,
+      "minY": 13.65,
+      "minZ": -4.12,
+      "maxX": 4.62,
+      "maxY": 15.0,
+      "maxZ": -3.88
+    },
+    {
+      "name": "COL_2F_Atr_S",
+      "minX": -4.62,
+      "minY": 13.65,
+      "minZ": 3.88,
+      "maxX": 4.62,
+      "maxY": 15.0,
+      "maxZ": 4.12
+    },
+    {
+      "name": "COL_2F_Atr_W",
+      "minX": -4.62,
+      "minY": 13.65,
+      "minZ": -4.12,
+      "maxX": -4.38,
+      "maxY": 15.0,
+      "maxZ": 4.12
+    },
+    {
+      "name": "COL_2F_Atr_E",
+      "minX": 4.38,
+      "minY": 13.65,
+      "minZ": -4.12,
+      "maxX": 4.62,
+      "maxY": 15.0,
+      "maxZ": 4.12
+    },
+    {
+      "name": "COL_2F_Stair1_W",
+      "minX": 10.03,
+      "minY": 13.65,
+      "minZ": -6.62,
+      "maxX": 10.27,
+      "maxY": 15.0,
+      "maxZ": 2.92
+    },
+    {
+      "name": "COL_2F_Stair1_N",
+      "minX": 10.03,
+      "minY": 13.65,
+      "minZ": -6.67,
+      "maxX": 14.62,
+      "maxY": 15.0,
+      "maxZ": -6.43
+    },
+    {
+      "name": "COL_2F_Balc_N",
+      "minX": -8.12,
+      "minY": 13.65,
+      "minZ": -16.02,
+      "maxX": 8.12,
+      "maxY": 15.0,
+      "maxZ": -15.78
+    },
+    {
+      "name": "COL_2F_Balc_W",
+      "minX": -8.02,
+      "minY": 13.65,
+      "minZ": -16.02,
+      "maxX": -7.78,
+      "maxY": 15.0,
+      "maxZ": -12.88
+    },
+    {
+      "name": "COL_2F_Balc_E",
+      "minX": 7.78,
+      "minY": 13.65,
+      "minZ": -16.02,
+      "maxX": 8.02,
+      "maxY": 15.0,
+      "maxZ": -12.88
+    },
+    {
+      "name": "COL_2F_Bar_L1",
+      "minX": -13.6,
+      "minY": 13.65,
+      "minZ": -10.5,
+      "maxX": -12.4,
+      "maxY": 14.9,
+      "maxZ": -5.8
+    },
+    {
+      "name": "COL_2F_Bar_L2",
+      "minX": -13.6,
+      "minY": 13.65,
+      "minZ": -6.8,
+      "maxX": -9.6,
+      "maxY": 14.9,
+      "maxZ": -5.8
+    },
+    {
+      "name": "COL_2F_Sofa_N",
+      "minX": -9.2,
+      "minY": 13.65,
+      "minZ": -3.2,
+      "maxX": -6.2,
+      "maxY": 14.6,
+      "maxZ": -2.0
+    },
+    {
+      "name": "COL_2F_Sofa_S",
+      "minX": -9.2,
+      "minY": 13.65,
+      "minZ": 0.8,
+      "maxX": -6.2,
+      "maxY": 14.6,
+      "maxZ": 2.0
+    },
+    {
+      "name": "COL_2F_CoffeeTbl",
+      "minX": -8.4,
+      "minY": 13.65,
+      "minZ": -1.2,
+      "maxX": -6.8,
+      "maxY": 14.25,
+      "maxZ": 0.0
+    },
+    {
+      "name": "COL_2F_SuiteN_P0",
+      "minX": -9.8,
+      "minY": 13.65,
+      "minZ": 4.9,
+      "maxX": -6.8,
+      "maxY": 17.9,
+      "maxZ": 5.5
+    },
+    {
+      "name": "COL_2F_SuiteN_P2",
+      "minX": -4.2,
+      "minY": 13.65,
+      "minZ": 4.9,
+      "maxX": 3.2,
+      "maxY": 17.9,
+      "maxZ": 5.5
+    },
+    {
+      "name": "COL_2F_SuiteN_End",
+      "minX": 5.8,
+      "minY": 13.65,
+      "minZ": 4.9,
+      "maxX": 14.5,
+      "maxY": 17.9,
+      "maxZ": 5.5
+    },
+    {
+      "name": "COL_2F_SuiteW_End",
+      "minX": -10.1,
+      "minY": 13.65,
+      "minZ": 5.2,
+      "maxX": -9.5,
+      "maxY": 17.9,
+      "maxZ": 12.7
+    },
+    {
+      "name": "COL_2F_SuiteMid_End",
+      "minX": -0.3,
+      "minY": 13.65,
+      "minZ": 5.2,
+      "maxX": 0.3,
+      "maxY": 17.9,
+      "maxZ": 12.7
+    },
+    {
+      "name": "COL_2F_Bed_W",
+      "minX": -6.4,
+      "minY": 13.65,
+      "minZ": 9.4,
+      "maxX": -3.4,
+      "maxY": 14.5,
+      "maxZ": 12.2
+    },
+    {
+      "name": "COL_2F_Bed_E",
+      "minX": 6.2,
+      "minY": 13.65,
+      "minZ": 9.4,
+      "maxX": 9.2,
+      "maxY": 14.5,
+      "maxZ": 12.2
+    },
+    {
+      "name": "COL_3F_Stair2_E",
+      "minX": -10.27,
+      "minY": 18.15,
+      "minZ": -3.92,
+      "maxX": -10.03,
+      "maxY": 19.5,
+      "maxZ": 5.62
+    },
+    {
+      "name": "COL_3F_Stair2_S",
+      "minX": -14.62,
+      "minY": 18.15,
+      "minZ": 5.43,
+      "maxX": -10.03,
+      "maxY": 19.5,
+      "maxZ": 5.67
+    },
+    {
+      "name": "COL_3F_Stair3_W",
+      "minX": 10.03,
+      "minY": 18.15,
+      "minZ": -4.62,
+      "maxX": 10.27,
+      "maxY": 19.5,
+      "maxZ": 2.92
+    },
+    {
+      "name": "COL_3F_Terr_N",
+      "minX": -10.12,
+      "minY": 18.15,
+      "minZ": -16.22,
+      "maxX": 10.12,
+      "maxY": 19.5,
+      "maxZ": -15.98
+    },
+    {
+      "name": "COL_3F_Terr_W",
+      "minX": -10.02,
+      "minY": 18.15,
+      "minZ": -16.22,
+      "maxX": -9.78,
+      "maxY": 19.5,
+      "maxZ": -12.88
+    },
+    {
+      "name": "COL_3F_Terr_E",
+      "minX": 9.78,
+      "minY": 18.15,
+      "minZ": -16.22,
+      "maxX": 10.02,
+      "maxY": 19.5,
+      "maxZ": -12.88
+    },
+    {
+      "name": "COL_3F_BossN_P0",
+      "minX": -9.5,
+      "minY": 18.15,
+      "minZ": -3.8,
+      "maxX": -2.2,
+      "maxY": 22.4,
+      "maxZ": -3.2
+    },
+    {
+      "name": "COL_3F_BossN_End",
+      "minX": 2.2,
+      "minY": 18.15,
+      "minZ": -3.8,
+      "maxX": 9.5,
+      "maxY": 22.4,
+      "maxZ": -3.2
+    },
+    {
+      "name": "COL_3F_BossE_P0",
+      "minX": 9.2,
+      "minY": 18.15,
+      "minZ": -3.5,
+      "maxX": 9.8,
+      "maxY": 22.4,
+      "maxZ": -1.5
+    },
+    {
+      "name": "COL_3F_BossE_End",
+      "minX": 9.2,
+      "minY": 18.15,
+      "minZ": 1.5,
+      "maxX": 9.8,
+      "maxY": 22.4,
+      "maxZ": 12.7
+    },
+    {
+      "name": "COL_3F_BossDesk",
+      "minX": -2.1,
+      "minY": 18.15,
+      "minZ": 4.7,
+      "maxX": 2.1,
+      "maxY": 19.2,
+      "maxZ": 6.2
+    },
+    {
+      "name": "COL_3F_BossChair",
+      "minX": -0.65,
+      "minY": 18.15,
+      "minZ": 6.9,
+      "maxX": 0.65,
+      "maxY": 19.75,
+      "maxZ": 7.8
+    },
+    {
+      "name": "COL_3F_Cabinet",
+      "minX": -3.2,
+      "minY": 18.15,
+      "minZ": 11.6,
+      "maxX": 3.2,
+      "maxY": 20.65,
+      "maxZ": 12.6
+    },
+    {
+      "name": "COL_3F_CashPallet",
+      "minX": 4.0,
+      "minY": 18.15,
+      "minZ": 5.8,
+      "maxX": 5.8,
+      "maxY": 19.25,
+      "maxZ": 7.6
+    },
+    {
+      "name": "COL_3F_VaultN_End",
+      "minX": -14.4,
+      "minY": 18.15,
+      "minZ": 5.2,
+      "maxX": -7.8,
+      "maxY": 22.4,
+      "maxZ": 5.8
+    },
+    {
+      "name": "COL_3F_VaultE_P0",
+      "minX": -8.1,
+      "minY": 18.15,
+      "minZ": 5.5,
+      "maxX": -7.5,
+      "maxY": 22.4,
+      "maxZ": 7.6
+    },
+    {
+      "name": "COL_3F_VaultE_End",
+      "minX": -8.1,
+      "minY": 18.15,
+      "minZ": 10.0,
+      "maxX": -7.5,
+      "maxY": 22.4,
+      "maxZ": 12.7
+    },
+    {
+      "name": "COL_3F_VaultTable",
+      "minX": -13.6,
+      "minY": 18.15,
+      "minZ": 8.2,
+      "maxX": -11.4,
+      "maxY": 19.3,
+      "maxZ": 10.4
+    },
+    {
+      "name": "COL_Roof_Par_N",
+      "minX": -15.0,
+      "minY": 22.65,
+      "minZ": -13.0,
+      "maxX": 15.0,
+      "maxY": 23.75,
+      "maxZ": -12.4
+    },
+    {
+      "name": "COL_Roof_Par_S",
+      "minX": -15.0,
+      "minY": 22.65,
+      "minZ": 12.4,
+      "maxX": 15.0,
+      "maxY": 23.75,
+      "maxZ": 13.0
+    },
+    {
+      "name": "COL_Roof_Par_W",
+      "minX": -15.0,
+      "minY": 22.65,
+      "minZ": -12.4,
+      "maxX": -14.4,
+      "maxY": 23.75,
+      "maxZ": 12.4
+    },
+    {
+      "name": "COL_Roof_Par_E",
+      "minX": 14.4,
+      "minY": 22.65,
+      "minZ": -12.4,
+      "maxX": 15.0,
+      "maxY": 23.75,
+      "maxZ": 12.4
+    },
+    {
+      "name": "COL_Roof_Bulk_W",
+      "minX": 9.9,
+      "minY": 22.65,
+      "minZ": -6.8,
+      "maxX": 10.4,
+      "maxY": 25.75,
+      "maxZ": 3.0
+    },
+    {
+      "name": "COL_Roof_Bulk_E",
+      "minX": 14.3,
+      "minY": 22.65,
+      "minZ": -6.8,
+      "maxX": 14.8,
+      "maxY": 25.75,
+      "maxZ": 3.0
+    },
+    {
+      "name": "COL_Roof_Bulk_N",
+      "minX": 10.4,
+      "minY": 22.65,
+      "minZ": -6.8,
+      "maxX": 14.3,
+      "maxY": 25.75,
+      "maxZ": -6.3
+    },
+    {
+      "name": "COL_Roof_Tank",
+      "minX": -13.5,
+      "minY": 22.65,
+      "minZ": -11.5,
+      "maxX": -10.9,
+      "maxY": 26.05,
+      "maxZ": -8.9
+    }
+  ],
+  "lights": [
+    {
+      "name": "1F_Lab",
+      "x": -7.5,
+      "y": 12.55,
+      "z": -1.5,
+      "color": 16765578,
+      "intensity": 18.0,
+      "distance": 26.0
+    },
+    {
+      "name": "2F_Lounge",
+      "x": -9.0,
+      "y": 17.05,
+      "z": -5.0,
+      "color": 16752324,
+      "intensity": 20.0,
+      "distance": 28.0
+    },
+    {
+      "name": "3F_BossOffice",
+      "x": 0.0,
+      "y": 21.65,
+      "z": 5.2,
+      "color": 16764784,
+      "intensity": 22.0,
+      "distance": 26.0
+    },
+    {
+      "name": "3F_Vault",
+      "x": -11.2,
+      "y": 21.549999999999997,
+      "z": 9.0,
+      "color": 16770457,
+      "intensity": 16.0,
+      "distance": 18.0
+    }
+  ],
+  "anchors": {
+    "helipad": {
+      "x": -2.0,
+      "y": 22.65,
+      "z": 1.0,
+      "rotY": 0.0
+    },
+    "bossOffice": {
+      "x": 0.0,
+      "y": 18.15,
+      "z": 7.4,
+      "rotY": 3.1416
+    },
+    "vaultSafe": {
+      "x": -11.2,
+      "y": 18.15,
+      "z": 9.2,
+      "rotY": 1.5708
+    },
+    "loungeSpots": [
+      {
+        "x": -11.0,
+        "y": 13.65,
+        "z": -8.2,
+        "rotY": -1.5708
+      },
+      {
+        "x": -7.6,
+        "y": 13.65,
+        "z": -2.5,
+        "rotY": 3.1416
+      },
+      {
+        "x": -5.2,
+        "y": 13.65,
+        "z": 8.2,
+        "rotY": 0.0
+      },
+      {
+        "x": 6.8,
+        "y": 13.65,
+        "z": 8.2,
+        "rotY": 0.0
+      }
+    ],
+    "guardPosts": [
+      {
+        "x": 0.0,
+        "y": 9.0,
+        "z": -21.0,
+        "rotY": 3.1416
+      },
+      {
+        "x": 2.5,
+        "y": 9.15,
+        "z": -9.5,
+        "rotY": 3.1416
+      },
+      {
+        "x": 8.0,
+        "y": 13.65,
+        "z": 3.8,
+        "rotY": -1.5708
+      },
+      {
+        "x": 0.0,
+        "y": 18.15,
+        "z": -5.0,
+        "rotY": 3.1416
+      }
+    ]
+  }
+}

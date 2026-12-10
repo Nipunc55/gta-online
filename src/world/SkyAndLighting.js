@@ -11,9 +11,10 @@ export class SkyAndLighting {
     this.scene = scene;
     this.time = 0;
 
-    // Start at 13:30 (sunny early afternoon) with a slow, natural 20-minute 24h cycle
-    this.timeOfDay = 13.5; // 0..24 hours
+    // Start at 14:20 (bright afternoon cross-street angle for dramatic shadows) with a slow 20-minute 24h cycle
+    this.timeOfDay = 14.2; // 0..24 hours
     this.dayDuration = 1200; // 1200 seconds (20 minutes) for a full 24h cycle
+    this.freezeTime = true; // Temporarily locked at bright daytime for screen recordings
     this.isNight = false;
     this.nightFactor = 0;   // 0 = full day, 1 = full night
 
@@ -43,16 +44,18 @@ export class SkyAndLighting {
   }
 
   initSky() {
-    this.scene.background = new THREE.Color(0x88c4ee);
-    this.scene.fog = new THREE.FogExp2(0x9bcce8, 0.0012);
+    this.scene.background = new THREE.Color(0xa8d4f0);
+    this.scene.fog = new THREE.FogExp2(0xa8d4f0, 0.0011);
 
     const skyGeo = new THREE.SphereGeometry(900, 32, 16);
     const skyMat = new THREE.ShaderMaterial({
       uniforms: {
-        topColor: { value: new THREE.Color(0x2d7ad6) },
-        midColor: { value: new THREE.Color(0x7ec0ee) },
-        bottomColor: { value: new THREE.Color(0xe6dcc5) },
+        topColor: { value: new THREE.Color(0x1e6fd9) },
+        midColor: { value: new THREE.Color(0x64b5f6) },
+        bottomColor: { value: new THREE.Color(0xdaf0fa) },
         nightFactor: { value: 0.0 },
+        overcastFactor: { value: 0.0 },
+        sunDir: { value: new THREE.Vector3(-0.6, 0.6, -0.5).normalize() },
         time: { value: 0.0 }
       },
       vertexShader: `
@@ -67,6 +70,8 @@ export class SkyAndLighting {
         uniform vec3 midColor;
         uniform vec3 bottomColor;
         uniform float nightFactor;
+        uniform float overcastFactor;
+        uniform vec3 sunDir;
         uniform float time;
         varying vec3 vLocalPos;
 
@@ -76,12 +81,68 @@ export class SkyAndLighting {
           return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
         }
 
+        float hash2(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float noise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash2(i);
+          float b = hash2(i + vec2(1.0, 0.0));
+          float c = hash2(i + vec2(0.0, 1.0));
+          float d = hash2(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+          for (int i = 0; i < 4; i++) {
+            v += a * noise2(p);
+            p = rot * p * 2.04 + vec2(11.3, 7.7);
+            a *= 0.5;
+          }
+          return v;
+        }
+
         void main() {
           vec3 dir = normalize(vLocalPos);
           float h = clamp(dir.y, 0.0, 1.0);
-          vec3 col = h < 0.25
-            ? mix(bottomColor, midColor, h / 0.25)
-            : mix(midColor, topColor, pow((h - 0.25) / 0.75, 0.7));
+          vec3 col = h < 0.28
+            ? mix(bottomColor, midColor, h / 0.28)
+            : mix(midColor, topColor, pow((h - 0.28) / 0.72, 0.72));
+
+          // Subtle solar halo glow
+          float sunDot = max(dot(dir, normalize(sunDir)), 0.0);
+          float dayVis = 1.0 - nightFactor;
+          col += vec3(1.0, 0.94, 0.82) * pow(sunDot, 12.0) * 0.20 * dayVis * (1.0 - overcastFactor * 0.7);
+          col += vec3(1.0, 0.98, 0.92) * pow(sunDot, 96.0) * 0.38 * dayVis * (1.0 - overcastFactor * 0.85);
+
+          // Crisp painterly Shinkai cumulus clouds
+          if (h > 0.025) {
+            vec2 cloudUV = dir.xz / (dir.y + 0.16) * 1.45 + vec2(time * 0.0035, time * 0.0015);
+            float n1 = fbm(cloudUV);
+            float n2 = fbm(cloudUV * 2.15 - vec2(4.2, 2.7));
+            float billow = n1 * 0.72 + n2 * 0.28;
+            float covShift = overcastFactor * 0.16;
+            float cloudMask = smoothstep(0.47 - covShift, 0.63 - covShift * 0.5, billow);
+            float horizonFade = smoothstep(0.03, 0.16, h);
+            cloudMask *= horizonFade;
+
+            // Sunlit crest vs cool periwinkle underside shading
+            float litSide = clamp(0.45 + 0.55 * (n1 - n2 * 0.45) + sunDot * 0.28, 0.0, 1.0);
+            vec3 cloudLit = mix(vec3(1.0, 0.99, 0.96), vec3(0.99, 0.80, 0.68), clamp((1.0 - max(sunDir.y, 0.0)) * 0.65, 0.0, 0.6) * dayVis);
+            vec3 cloudShade = vec3(0.64, 0.78, 0.92);
+            vec3 cloudCol = mix(cloudShade, cloudLit, smoothstep(0.32, 0.75, litSide));
+            cloudCol = mix(cloudCol, vec3(0.48, 0.56, 0.64), overcastFactor * 0.7);
+            cloudCol = mix(cloudCol, vec3(0.11, 0.16, 0.26), nightFactor * 0.88);
+            col = mix(col, cloudCol, cloudMask * mix(0.92, 0.55, nightFactor));
+          }
 
           if (nightFactor > 0.01 && h > 0.12) {
             vec3 starGrid = floor(dir * 260.0);
@@ -89,7 +150,7 @@ export class SkyAndLighting {
             if (n > 0.9945) {
               float twinkle = 0.65 + 0.35 * sin(time * 3.0 + n * 120.0);
               float horizonFade = smoothstep(0.12, 0.38, h);
-              col += vec3(0.92, 0.96, 1.0) * ((n - 0.9945) / 0.0055) * twinkle * horizonFade * nightFactor;
+              col += vec3(0.92, 0.96, 1.0) * ((n - 0.9945) / 0.0055) * twinkle * horizonFade * nightFactor * (1.0 - overcastFactor);
             }
           }
 
@@ -108,26 +169,27 @@ export class SkyAndLighting {
   }
 
   initLights() {
-    this.hemiLight = new THREE.HemisphereLight(0xd9ecff, 0x7c7462, 0.85);
+    this.hemiLight = new THREE.HemisphereLight(0xa8d4ff, 0x8c8274, 1.18);
     this.hemiLight.position.set(0, 80, 0);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff4dc, 2.0);
-    this.sunLight.position.set(-140, 180, -110);
+    this.sunLight = new THREE.DirectionalLight(0xfff5e0, 2.55);
+    this.sunLight.position.set(-140, 145, -125);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 20;
     this.sunLight.shadow.camera.far = 420;
-    const d = 120;
+    const d = 105;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.bias = -0.0004;
+    this.sunLight.shadow.normalBias = 0.04;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    this.fillLight = new THREE.DirectionalLight(0x9fd4ff, 0.4);
+    this.fillLight = new THREE.DirectionalLight(0x9fd4ff, 0.55);
     this.fillLight.position.set(120, 60, 100);
     this.scene.add(this.fillLight);
   }
@@ -176,12 +238,15 @@ export class SkyAndLighting {
           vec3 r = reflect(-sunDir, n);
           float spec = pow(max(dot(v, r), 0.0), 48.0);
           float shore = smoothstep(520.0, 420.0, max(abs(vPos.x), abs(vPos.z)));
+          float shore3 = smoothstep(285.0, 195.0, length(vPos.xz - vec2(-560.0, 860.0)));
+          shore = max(shore, shore3);
           vec3 col = mix(deepColor, shallowColor, max(fres * 0.6, shore * 0.75));
           col += vec3(1.0, 0.96, 0.85) * spec * specStrength;
           gl_FragColor = vec4(col, 0.92);
         }
       `,
-      transparent: true
+      transparent: true,
+      depthWrite: false
     });
     this.ocean = new THREE.Mesh(geo, this.oceanMat);
     this.ocean.position.y = -0.55;
@@ -257,8 +322,8 @@ export class SkyAndLighting {
   }
 
   updateAtmosphere(dt, targetPos = null) {
-    // 1. Advance diurnal clock
-    if (dt > 0) {
+    // 1. Advance diurnal clock (paused when freezeTime is enabled)
+    if (dt > 0 && !this.freezeTime) {
       this.timeOfDay = (this.timeOfDay + (24 / this.dayDuration) * dt) % 24;
 
       // Periodic weather transition
@@ -288,10 +353,10 @@ export class SkyAndLighting {
     const goldenFactor = clamp(1.0 - Math.abs(sunElev - 0.06) / 0.28, 0, 1);
 
     // 3. Interpolate sky dome palette (Day -> Golden Hour -> Night)
-    this._cTop.setHex(0x2d7ad6);
-    this._cMid.setHex(0x7ec0ee);
-    this._cBot.setHex(0xe6dcc5);
-    this._cFog.setHex(0x9bcce8);
+    this._cTop.setHex(0x1e6fd9);
+    this._cMid.setHex(0x64b5f6);
+    this._cBot.setHex(0xdaf0fa);
+    this._cFog.setHex(0xa8d4f0);
 
     if (goldenFactor > 0) {
       this._cTop.lerp(new THREE.Color(0x1f2b52), goldenFactor * 0.85);
@@ -320,39 +385,41 @@ export class SkyAndLighting {
     this.skyDome.material.uniforms.midColor.value.copy(this._cMid);
     this.skyDome.material.uniforms.bottomColor.value.copy(this._cBot);
     this.skyDome.material.uniforms.nightFactor.value = this.nightFactor * (1.0 - this.overcastFactor);
+    this.skyDome.material.uniforms.overcastFactor.value = this.overcastFactor;
     this.skyDome.material.uniforms.time.value = this.time;
 
     this.scene.background.copy(this._cFog);
     this.scene.fog.color.copy(this._cFog);
-    this.scene.fog.density = lerp(0.0012, 0.0027, this.overcastFactor);
+    this.scene.fog.density = lerp(0.0011, 0.0027, this.overcastFactor);
 
     // 4. Sun / Moon directional & hemisphere lighting
     const dayStrength = clamp((sunElev + 0.05) / 0.45, 0, 1);
-    this._cHemiSky.setHex(0xd9ecff).lerp(new THREE.Color(0x1e2f4f), this.nightFactor);
-    this._cHemiGnd.setHex(0x7c7462).lerp(new THREE.Color(0x0d1118), this.nightFactor);
+    this._cHemiSky.setHex(0xa8d4ff).lerp(new THREE.Color(0x1e2f4f), this.nightFactor);
+    this._cHemiGnd.setHex(0x8c8274).lerp(new THREE.Color(0x0d1118), this.nightFactor);
     this.hemiLight.color.copy(this._cHemiSky);
     this.hemiLight.groundColor.copy(this._cHemiGnd);
-    this.hemiLight.intensity = lerp(0.85, 0.28, this.nightFactor) * (1.0 - this.overcastFactor * 0.25);
+    this.hemiLight.intensity = lerp(1.18, 0.28, this.nightFactor) * (1.0 - this.overcastFactor * 0.25);
 
-    this._cSun.setHex(0xfff4dc);
+    this._cSun.setHex(0xfff5e0);
     if (goldenFactor > 0) this._cSun.lerp(new THREE.Color(0xff9e5e), goldenFactor * 0.85);
     if (this.nightFactor > 0) this._cSun.lerp(new THREE.Color(0x6e8cff), this.nightFactor);
     this.sunLight.color.copy(this._cSun);
 
-    const rawSunIntensity = lerp(0.38, 2.0, dayStrength);
+    const rawSunIntensity = lerp(0.38, 2.55, dayStrength);
     this.sunLight.intensity = rawSunIntensity * (1.0 - this.overcastFactor * 0.45);
-    this.fillLight.intensity = lerp(0.4, 0.14, this.nightFactor);
+    this.fillLight.intensity = lerp(0.55, 0.14, this.nightFactor);
 
     // Position sun (or moon at night) relative to targetPos
     const tx = targetPos ? targetPos.x : 0;
     const tz = targetPos ? targetPos.z : 0;
     const orbitSign = sunElev >= -0.05 ? 1 : -1;
-    const elevY = Math.max(45, Math.abs(sunElev) * 185 + 35);
+    const elevY = Math.max(40, Math.abs(sunElev) * 145 + 32);
     const offsetX = -sunHoriz * 165 * orbitSign;
-    const offsetZ = -105 * orbitSign;
+    const offsetZ = -125 * orbitSign;
     this.sunLight.position.set(tx + offsetX, elevY, tz + offsetZ);
     this.sunLight.target.position.set(tx, 0, tz);
     this.sunLight.target.updateMatrixWorld();
+    this.skyDome.material.uniforms.sunDir.value.set(offsetX, elevY, offsetZ).normalize();
 
     // 5. Ocean shader sync
     if (this.oceanMat) {

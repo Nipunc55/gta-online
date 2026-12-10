@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 
 // Distant low-poly coastal mountain range (Vinewood Hills style) that wraps the
-// north & east horizon while leaving the south-west ocean horizon open.
-// - Single static mesh, ONE draw call, ~3.5k triangles, no shadows
+// NNW–E–S horizon around Los Santos while clearing Vice Island (x in [-1360, -620],
+// z in [-370, +370]), Ocean Bay bridges, Isla Perdida (-560, +860), and the SW ocean.
+// - Single static mesh, ONE draw call, ~2.9k triangles, no shadows
 // - Flat-shaded Lambert + scene fog => natural aerial-perspective haze that
 //   automatically follows the day/night cycle and thickens in overcast/rain.
 
@@ -13,7 +14,7 @@ const ROWS = 9;         // from foot to back
 const PEAK_H = 175;     // maximum ridge height (m)
 
 // Angle convention: a = 0 -> north (-Z), a = +90deg -> east (+X)
-const ARC_START = -85;  // deg (west-north-west)
+const ARC_START = -38;  // deg (NNW — clears Vice Island & Sandy Shores Desert)
 const ARC_END = 175;    // deg (south)
 
 function smooth(e0, e1, x) {
@@ -46,10 +47,10 @@ export class DistantMountains {
     const colors = new Float32Array(cols * (ROWS + 1) * 3);
     const heights = new Float32Array(cols * (ROWS + 1));
 
-    const cScrub = new THREE.Color(0x66764a);
-    const cDry = new THREE.Color(0x8f7d56);
-    const cRock = new THREE.Color(0x7b756b);
-    const cBase = new THREE.Color(0x4f5a3c);
+    const cScrub = new THREE.Color(0x4f7d60);
+    const cDry = new THREE.Color(0x6b8c6e);
+    const cRock = new THREE.Color(0x6c828c);
+    const cBase = new THREE.Color(0x3b6352);
     const tmp = new THREE.Color();
 
     for (let i = 0; i < cols; i++) {
@@ -63,10 +64,12 @@ export class DistantMountains {
         const t = k / ROWS;
         // Radius with slight angular wobble so the foot line isn't a perfect circle
         const r = INNER_R + (OUTER_R - INNER_R) * t + Math.sin(a * 9.0 + k) * 18;
-        // Cross-section profile: steep front face, peak ~40% in, long back slope
-        const prof = t < 0.4 ? Math.pow(t / 0.4, 0.85) : 1 - (t - 0.4) / 0.6 * 0.55;
-        let h = PEAK_H * env * prof * ridge(a, t, i, k);
-        if (k === 0) h = -8; // sink the foot into the sea
+        // Cross-section profile: steep front face, peak ~40% in, sloped back face descending to sea
+        const prof = t < 0.4
+          ? Math.pow(t / 0.4, 0.85)
+          : Math.pow(1 - (t - 0.4) / 0.6, 1.15);
+        let h = PEAK_H * env * prof * ridge(a, t, i, k) - 4 * (1 - env);
+        if (k === 0 || k === ROWS) h = -8; // sink both front & back feet below sea level
         const idx = i * (ROWS + 1) + k;
         heights[idx] = h;
         positions[idx * 3] = sx * r;
@@ -93,7 +96,7 @@ export class DistantMountains {
         const b = (i + 1) * (ROWS + 1) + k;
         const c = b + 1;
         const d = a + 1;
-        if (Math.max(heights[a], heights[b], heights[c], heights[d]) < 1.0) continue;
+        if (Math.max(heights[a], heights[b], heights[c], heights[d]) < -1.0) continue;
         indices.push(a, b, d, b, c, d);
       }
     }

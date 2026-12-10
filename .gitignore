@@ -22,3 +22,29 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local environment overrides (keep .env.example and .env.production tracked)
+.env
+
+# Videos & social media / reel production assets (not needed for deployment)
+videos_to_upload_tik_tok/
+scripts/
+VIDEO_CAPTIONS.md
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+
+# Blender source files & authoring pipeline (exported runtime .glb live in public/)
+blender/
+src/blender_characters/
+src/blender_vehicles/
+src/blender_env/
+*.blend
+*.blend1
+*.blend2
+
+# Exported debug/preview map renders (not needed for deployment)
+game_map.png
+game_map_illustrated_2d.png

@@ -108,5 +108,8 @@ export class Mission {
     this.timer = null;
     this.clearTempMeshes();
     this.game.pedestrians.clearMissionActors();
+    if (typeof this.onCleanup === 'function') {
+      this.onCleanup();
+    }
   }
 }

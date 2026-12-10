@@ -29,7 +29,11 @@ export class Speedometer {
 
     const mph = vehicle.getSpeedMPH();
     this.speedDisplay.innerText = mph;
-    this.gearDisplay.innerText = `GEAR ${vehicle.gear}`;
+    if (vehicle.isAircraft) {
+      this.gearDisplay.innerText = vehicle.isAirborne ? `ALT ${vehicle.altitude || 0}M` : 'TAXI';
+    } else {
+      this.gearDisplay.innerText = `GEAR ${vehicle.gear}`;
+    }
 
     // RPM ratio: 800 to 7500
     const rpmRatio = Math.min(Math.max((vehicle.rpm - 800) / 6700, 0), 1.0);

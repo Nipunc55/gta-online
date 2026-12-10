@@ -94,7 +94,8 @@ export class Character {
 
     // Weapon Attachment Socket
     this.weaponSocket = new THREE.Group();
-    this.weaponSocket.position.set(0, -0.55, 0.1);
+    this.weaponSocket.position.set(0, -0.55, 0.05);
+    this.weaponSocket.rotation.x = -Math.PI / 2;
     this.rightArm.add(this.weaponSocket);
 
     // Left Leg

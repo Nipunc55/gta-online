@@ -56,7 +56,6 @@ export class WaypointMarker {
     this.group.add(this.arrow);
 
     this.scene.add(this.group);
-    this.buildStoryLandmarks();
   }
 
   /**

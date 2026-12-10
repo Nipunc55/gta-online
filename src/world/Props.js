@@ -6,6 +6,130 @@ import { createLightBeamMaterial } from './LightBeamMaterial.js';
 // vertex-coloured geometry drawn with a single InstancedMesh.
 
 let cachedLampPoolTex = null;
+let cachedLeafTex = null;
+
+function getLeafClusterTexture() {
+  if (cachedLeafTex) return cachedLeafTex;
+  if (typeof document === 'undefined') return null;
+  const s = 256;
+  const c = document.createElement('canvas');
+  c.width = s; c.height = s;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, s, s);
+
+  let seed = 4242;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+  // Draw organic radial cluster of crisp stylized leaves (white-grey values for vertexColor tinting)
+  for (let i = 0; i < 52; i++) {
+    const ring = i < 16 ? 0.25 : (i < 36 ? 0.55 : 0.80);
+    const a = (i / 52) * Math.PI * 2 + (rnd() - 0.5) * 0.45;
+    const dist = ring * 82 * (0.72 + rnd() * 0.42);
+    const cx = s * 0.5 + Math.cos(a) * dist;
+    const cy = s * 0.5 + Math.sin(a) * dist;
+    const len = 24 + rnd() * 16;
+    const wid = 13 + rnd() * 7;
+    const rot = a + (rnd() - 0.5) * 1.1;
+
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(rot);
+
+    const shade = Math.round(205 + rnd() * 50);
+    g.fillStyle = `rgb(${shade}, ${Math.min(255, shade + 6)}, ${Math.max(185, shade - 10)})`;
+    g.beginPath();
+    g.moveTo(-len * 0.5, 0);
+    g.quadraticCurveTo(0, -wid, len * 0.55, 0);
+    g.quadraticCurveTo(0, wid, -len * 0.5, 0);
+    g.fill();
+
+    // Subtle crisp leaf highlight vein
+    g.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(-len * 0.35, 0);
+    g.lineTo(len * 0.38, 0);
+    g.stroke();
+    g.restore();
+  }
+
+  cachedLeafTex = new THREE.CanvasTexture(c);
+  cachedLeafTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedLeafTex;
+}
+
+function buildLeafCanopyGeo(lobes) {
+  const pos = [];
+  const nor = [];
+  const col = [];
+  const uv = [];
+  const cTop = new THREE.Color(0x88d44e); // backlit lime-emerald crown tips
+  const cMid = new THREE.Color(0x3f9144); // lush mid foliage
+  const cBot = new THREE.Color(0x204d30); // deep shaded emerald core
+  const tmpC = new THREE.Color();
+
+  // Compute bounding center + y range for smooth vertical/radial shading
+  let minY = Infinity, maxY = -Infinity;
+  let avgX = 0, avgY = 0, avgZ = 0;
+  for (const lb of lobes) {
+    avgX += lb.x; avgY += lb.y; avgZ += lb.z;
+    minY = Math.min(minY, lb.y - lb.r);
+    maxY = Math.max(maxY, lb.y + lb.r);
+  }
+  avgX /= lobes.length; avgY /= lobes.length; avgZ /= lobes.length;
+  const spanY = Math.max(0.5, maxY - minY);
+
+  const pushVert = (vx, vy, vz, u, v) => {
+    pos.push(vx, vy, vz);
+    uv.push(u, v);
+    // Outward spherical normal biased gently upward for soft anime canopy lighting
+    const nx = vx - avgX, ny = (vy - avgY) + 0.55, nz = vz - avgZ;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    nor.push(nx / len, ny / len, nz / len);
+    const hT = Math.max(0, Math.min(1, (vy - minY) / spanY));
+    if (hT < 0.48) tmpC.copy(cBot).lerp(cMid, hT / 0.48);
+    else tmpC.copy(cMid).lerp(cTop, (hT - 0.48) / 0.52);
+    col.push(tmpC.r, tmpC.g, tmpC.b);
+  };
+
+  const qOrder = [0, 1, 2, 0, 2, 3];
+  const uvs = [[0, 0], [1, 0], [1, 1], [0, 1]];
+
+  lobes.forEach((lb, li) => {
+    const count = 8;
+    for (let k = 0; k < count; k++) {
+      const yaw = (k / count) * Math.PI + li * 0.7;
+      const tilt = ((k % 3) - 1) * 0.42;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const ct = Math.cos(tilt), st = Math.sin(tilt);
+      const hw = lb.r * (0.95 + (k % 2) * 0.18);
+      const hh = lb.r * (0.85 + ((k + 1) % 2) * 0.2);
+
+      // Local quad corners rotated by yaw + tilt around lobe center
+      const pts = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([lx, ly]) => {
+        const y1 = ly * ct;
+        const z1 = -ly * st;
+        const wx = lx * cy + z1 * sy;
+        const wz = -lx * sy + z1 * cy;
+        return [lb.x + wx, lb.y + y1, lb.z + wz];
+      });
+
+      for (const idx of qOrder) {
+        pushVert(pts[idx][0], pts[idx][1], pts[idx][2], uvs[idx][0], uvs[idx][1]);
+      }
+    }
+  });
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeBoundingSphere();
+  g.computeBoundingBox();
+  return g;
+}
+
 function getStreetLampPoolTexture() {
   if (cachedLampPoolTex) return cachedLampPoolTex;
   if (typeof document === 'undefined') return null;
@@ -53,16 +177,21 @@ function buildPropGeometries() {
   G.trafficLight = b.build();
   G.trafficLamp = new THREE.BoxGeometry(0.26, 0.26, 0.06);
 
-  // Deciduous tree
+  // Deciduous tree (trunk + branches in G.tree, alpha-cutout leaf clusters in G.treeCanopy)
   b = new GeoBuilder();
-  b.geometry(cyl(0.16, 0.24, 2.6, 5), 0x6b4a2f, 0, 1.3, 0);
-  b.geometry(new THREE.IcosahedronGeometry(1.9, 0), 0x3f8f3a, 0, 3.6, 0);
-  b.geometry(new THREE.IcosahedronGeometry(1.3, 0), 0x4fa046, 0.6, 4.6, 0.3);
-  b.geometry(new THREE.IcosahedronGeometry(1.1, 0), 0x358233, -0.7, 4.2, -0.4);
+  b.geometry(cyl(0.16, 0.25, 2.7, 6), 0x6b4a2f, 0, 1.35, 0);
+  b.geometry(cyl(0.08, 0.13, 1.4, 5), 0x6b4a2f, 0.35, 2.8, 0.15, 0, 0, -0.45);
+  b.geometry(cyl(0.08, 0.12, 1.3, 5), 0x6b4a2f, -0.35, 2.75, -0.15, 0, 0, 0.45);
   G.tree = b.build();
+  G.treeCanopy = buildLeafCanopyGeo([
+    { x: 0.0, y: 3.7, z: 0.0, r: 1.95 },
+    { x: 0.65, y: 4.5, z: 0.35, r: 1.45 },
+    { x: -0.75, y: 4.2, z: -0.45, r: 1.35 },
+    { x: 0.1, y: 5.0, z: -0.2, r: 1.2 }
+  ]);
 
   // Curb-side street tree with cast-iron tree grate (downtown / midtown sidewalks).
-  // Tall clear trunk + compact canopy so it never clips vehicles or pedestrians' heads.
+  // Tall clear trunk + layered sunlit foliage crown so it never clips vehicles or pedestrians' heads.
   b = new GeoBuilder();
   // grate: dark iron frame ring (4 strips) + soil centre, non-overlapping (no z-fighting)
   const gy = 0.012, gH = 0.7, gIn = 0.5;
@@ -71,11 +200,15 @@ function buildPropGeometries() {
   b.quad([-gH, gy, gIn], [-gIn, gy, gIn], [-gIn, gy, -gIn], [-gH, gy, -gIn], 0x2a2c30);
   b.quad([gIn, gy, gIn], [gH, gy, gIn], [gH, gy, -gIn], [gIn, gy, -gIn], 0x2a2c30);
   b.quad([-gIn, gy, gIn], [gIn, gy, gIn], [gIn, gy, -gIn], [-gIn, gy, -gIn], 0x4a3a2a);
-  b.geometry(cyl(0.11, 0.15, 3.4, 5), 0x5e4630, 0, 1.7, 0);
-  b.geometry(new THREE.IcosahedronGeometry(1.25, 0), 0x3d8a3c, 0, 3.9, 0, 0, 0, 0, 1, 1.15, 1);
-  b.geometry(new THREE.IcosahedronGeometry(0.85, 0), 0x4c9c44, 0.35, 4.7, 0.2);
-  b.geometry(new THREE.IcosahedronGeometry(0.75, 0), 0x34803a, -0.4, 4.4, -0.3);
+  b.geometry(cyl(0.11, 0.15, 3.4, 6), 0x5e4630, 0, 1.7, 0);
+  b.geometry(cyl(0.06, 0.09, 1.1, 5), 0x5e4630, 0.25, 3.3, 0.1, 0, 0, -0.4);
+  b.geometry(cyl(0.06, 0.09, 1.0, 5), 0x5e4630, -0.25, 3.2, -0.1, 0, 0, 0.4);
   G.streetTree = b.build();
+  G.streetTreeCanopy = buildLeafCanopyGeo([
+    { x: 0.0, y: 4.15, z: 0.0, r: 1.55 },
+    { x: 0.45, y: 4.9, z: 0.25, r: 1.15 },
+    { x: -0.45, y: 4.65, z: -0.3, r: 1.1 }
+  ]);
 
   // Palm tree
   b = new GeoBuilder();
@@ -127,12 +260,122 @@ function buildPropGeometries() {
   b.geometry(cyl(1.3, 1.3, 0.05, 10), 0x5cc2ea, 0, 2.66, 0);
   G.fountain = b.build();
 
+  // GTA VI Vice-Dale Metro Mule Bus Stop Shelter (glass/steel canopy + bench + backlit ad box)
+  b = new GeoBuilder();
+  // Rear steel posts & horizontal canopy
+  b.box(-1.85, 1.35, 0.55, 0.10, 2.70, 0.10, 0x263238);
+  b.box( 1.85, 1.35, 0.55, 0.10, 2.70, 0.10, 0x263238);
+  b.box( 0.0,  1.35, 0.55, 0.08, 2.70, 0.08, 0x263238);
+  // Roof canopy + cyan Vice-Dale accent fascia
+  b.box( 0.0,  2.74, -0.05, 4.10, 0.14, 1.55, 0x37474f);
+  b.box( 0.0,  2.76, -0.84, 4.12, 0.12, 0.06, 0x00e5ff);
+  // Tinted glass rear wall & illuminated right ad-panel
+  b.box( 0.0,  1.45, 0.52, 3.60, 2.10, 0.05, 0x54728c);
+  b.box( 1.88, 1.35, -0.02, 0.18, 2.15, 1.12, 0x1e293b);
+  b.box( 1.78, 1.35, -0.02, 0.04, 1.75, 0.90, 0x38bdf8);
+  // Integrated commuter bench
+  b.box(-0.35, 0.48, 0.18, 2.35, 0.09, 0.46, 0x94a3b8);
+  b.box(-1.35, 0.24, 0.18, 0.08, 0.48, 0.40, 0x263238);
+  b.box( 0.65, 0.24, 0.18, 0.08, 0.48, 0.40, 0x263238);
+  G.busShelter = b.build();
+
+  // Bus Stop Route Totem Sign Pole
+  b = new GeoBuilder();
+  b.geometry(cyl(0.055, 0.065, 3.2, 6), 0x334155, 0, 1.6, 0);
+  b.box(0, 2.78, 0, 0.54, 0.72, 0.10, 0x0f172a);
+  b.box(0, 2.98, 0, 0.56, 0.14, 0.12, 0x00e5ff);
+  b.box(0, 2.66, -0.055, 0.44, 0.36, 0.02, 0xf59e0b);
+  G.busSignTotem = b.build();
+
+  // Concrete Japanese Utility Pole (cross-arms, ceramic insulators, transformer, hazard wrap & street plaque)
+  b = new GeoBuilder();
+  b.geometry(cyl(0.13, 0.20, 9.2, 8), 0xc4c9cf, 0, 4.6, 0);
+  // Yellow & black hazard wrap bands near eye level
+  b.geometry(cyl(0.198, 0.202, 0.28, 8), 0xf0be26, 0, 1.05, 0);
+  b.geometry(cyl(0.195, 0.198, 0.22, 8), 0x1d2126, 0, 1.30, 0);
+  b.geometry(cyl(0.192, 0.195, 0.28, 8), 0xf0be26, 0, 1.55, 0);
+  b.geometry(cyl(0.189, 0.192, 0.22, 8), 0x1d2126, 0, 1.80, 0);
+  // Vertical blue-and-white Japanese street-name plaque facing -Z
+  b.box(0, 2.45, -0.20, 0.22, 0.95, 0.05, 0x1d4e89);
+  b.box(0, 2.48, -0.228, 0.16, 0.82, 0.015, 0xf4f7fa);
+  // Pole-mounted cylindrical transformer drum
+  b.geometry(cyl(0.24, 0.24, 0.85, 8), 0x9aa2ab, 0.26, 6.85, 0);
+  b.box(0.13, 6.9, 0, 0.24, 0.12, 0.12, 0x5c646d);
+  // Two galvanized steel cross-arms + 3 ceramic insulators each
+  for (const armY of [7.9, 8.7]) {
+    b.box(0, armY, 0, 1.85, 0.08, 0.08, 0x6f7780);
+    for (const ix of [-0.78, 0.0, 0.78]) {
+      b.geometry(cyl(0.035, 0.045, 0.16, 6), 0xf1f5f9, ix, armY + 0.10, 0);
+    }
+  }
+  G.utilityPole = b.build();
+
+  // Vintage wrought-iron street lantern (Sakura Avenue)
+  b = new GeoBuilder();
+  b.geometry(cyl(0.06, 0.11, 4.4, 8), 0x1e242b, 0, 2.2, 0);
+  b.geometry(cyl(0.14, 0.18, 0.45, 8), 0x262d36, 0, 0.22, 0);
+  b.box(0, 4.35, -0.35, 0.08, 0.08, 0.78, 0x1e242b);
+  // Lantern top cap & bottom base
+  b.geometry(new THREE.ConeGeometry(0.26, 0.24, 6), 0x1b2026, 0, 4.32, -0.72);
+  b.geometry(cyl(0.14, 0.10, 0.08, 6), 0x1b2026, 0, 3.92, -0.72);
+  G.vintageLamp = b.build();
+  G.vintageLampBulb = new THREE.CylinderGeometry(0.13, 0.10, 0.30, 6);
+
+  // Circular "No Parking" Japanese regulatory street sign (facing -Z)
+  b = new GeoBuilder();
+  b.geometry(cyl(0.035, 0.04, 2.8, 6), 0x8b939c, 0, 1.4, 0);
+  const signDisc = (r, col, zOff) => {
+    const segs = 14;
+    for (let k = 0; k < segs; k++) {
+      const a0 = (k / segs) * Math.PI * 2;
+      const a1 = ((k + 1) / segs) * Math.PI * 2;
+      const p0 = [Math.cos(a0) * r, 2.55 + Math.sin(a0) * r, zOff];
+      const p1 = [Math.cos(a1) * r, 2.55 + Math.sin(a1) * r, zOff];
+      b.quad([0, 2.55, zOff], p1, p0, p0, col);
+    }
+  };
+  b.geometry(cyl(0.36, 0.36, 0.03, 14), 0xe2e8f0, 0, 2.55, 0, Math.PI / 2, 0, 0);
+  signDisc(0.35, 0xd62828, -0.02); // red outer ring
+  signDisc(0.25, 0x1d4e89, -0.024); // deep blue center
+  b.geometry(new THREE.BoxGeometry(0.50, 0.075, 0.01), 0xd62828, 0, 2.55, -0.028, 0, 0, Math.PI / 4);
+  G.streetSign = b.build();
+
+  // Wooden A-Frame Chalkboard Menu Sign (hugs shopfronts)
+  b = new GeoBuilder();
+  b.box(-0.28, 0.48, 0, 0.05, 0.96, 0.06, 0x7c4e2d, { noTop: false });
+  b.box(0.28, 0.48, 0, 0.05, 0.96, 0.06, 0x7c4e2d);
+  b.box(0, 0.56, -0.04, 0.50, 0.72, 0.05, 0x222930);
+  b.box(0, 0.56, 0.04, 0.50, 0.72, 0.05, 0x222930);
+  b.box(0, 0.76, -0.072, 0.36, 0.05, 0.01, 0xf8fafc); // chalk header line
+  b.box(0, 0.62, -0.072, 0.30, 0.035, 0.01, 0xfde68a);
+  b.box(0, 0.50, -0.072, 0.34, 0.035, 0.01, 0xe2e8f0);
+  G.aframeSign = b.build();
+
+  // Cluster of Potted Plants (terracotta + teal ceramic pots with leafy greenery)
+  b = new GeoBuilder();
+  b.geometry(cyl(0.20, 0.15, 0.36, 8), 0xc4683b, -0.22, 0.18, 0.05);
+  b.geometry(new THREE.IcosahedronGeometry(0.26, 0), 0x4aa348, -0.22, 0.52, 0.05);
+  b.geometry(new THREE.IcosahedronGeometry(0.18, 0), 0x72c456, -0.18, 0.70, 0.08);
+  b.geometry(cyl(0.16, 0.12, 0.28, 8), 0x2b8a82, 0.20, 0.14, -0.08);
+  b.geometry(new THREE.IcosahedronGeometry(0.21, 0), 0x3b8c3f, 0.20, 0.42, -0.08);
+  G.pottedPlant = b.build();
+
+  // Warm Cedar Timber Cafe Bench
+  b = new GeoBuilder();
+  b.box(0, 0.44, 0, 1.65, 0.07, 0.46, 0xb87b48);
+  b.box(0, 0.49, -0.12, 1.65, 0.03, 0.16, 0xc78954);
+  b.box(0, 0.49, 0.12, 1.65, 0.03, 0.16, 0xc78954);
+  b.box(-0.70, 0.22, 0, 0.07, 0.44, 0.40, 0x2b3036);
+  b.box(0.70, 0.22, 0, 0.07, 0.44, 0.40, 0x2b3036);
+  G.cafeBench = b.build();
+
   return G;
 }
 
 const COLLIDER_SIZE = {
   lamp: 0.18, trafficLight: 0.18, tree: 0.3, palm: 0.25, hydrant: 0.2, bin: 0.32, bench: null,
-  streetTree: 0.16, fountain: 4.7
+  streetTree: 0.16, fountain: 4.7, busShelter: null, busSignTotem: 0.12,
+  utilityPole: 0.18, vintageLamp: 0.16, streetSign: 0.12, aframeSign: null, pottedPlant: null, cafeBench: null
 };
 
 export class Props {
@@ -143,11 +386,26 @@ export class Props {
     this.items = {};
     this.trafficLamps = []; // {x,y,z,rotY,axis}
     this.material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 });
+    const leafTex = getLeafClusterTexture();
+    this.foliageMaterial = new THREE.MeshStandardMaterial({
+      map: leafTex,
+      alphaTest: 0.45,
+      side: THREE.DoubleSide,
+      vertexColors: true,
+      roughness: 0.76,
+      metalness: 0.0
+    });
+    this.foliageDepthMaterial = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: leafTex,
+      alphaTest: 0.45
+    });
   }
 
   add(type, x, y, z, rotY = 0, scale = 1, tint = null) {
     if (!this.items[type]) this.items[type] = [];
-    this.items[type].push({ x, y, z, rotY, scale, tint });
+    const item = { x, y, z, rotY, scale, tint, occupiedBy: null };
+    this.items[type].push(item);
     const r = COLLIDER_SIZE[type];
     if (r && this.colliders) {
       const h = type === 'fountain' ? 0.7 : 3;
@@ -156,6 +414,26 @@ export class Props {
     if (type === 'trafficLight') {
       this.trafficLamps.push({ x, y, z, rotY, axis: this._pendingAxis || 'z' });
     }
+  }
+
+  getBenches() {
+    return this.items.bench || [];
+  }
+
+  getNearestFreeBench(x, z, maxDist = 80) {
+    const list = this.items.bench;
+    if (!list || list.length === 0) return null;
+    let best = null, bestDist = maxDist * maxDist;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (b.occupiedBy && b.occupiedBy.state !== 'DEAD') continue;
+      const d = (b.x - x) ** 2 + (b.z - z) ** 2;
+      if (d < bestDist) {
+        bestDist = d;
+        best = b;
+      }
+    }
+    return best;
   }
 
   addTrafficLight(x, y, z, rotY, axis) {
@@ -183,12 +461,53 @@ export class Props {
         col.set(it.tint !== null ? it.tint : 0xffffff);
         mesh.setColorAt(i, col);
       });
-      mesh.castShadow = type !== 'bush' && type !== 'hydrant';
+      mesh.castShadow = type !== 'bush' && type !== 'hydrant' && type !== 'pottedPlant';
       mesh.receiveShadow = true;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
       this.scene.add(mesh);
+
+      // Companion alpha-cutout foliage canopy InstancedMesh for lush dappled shadows
+      const canopyGeo = this.geos[type + 'Canopy'];
+      if (canopyGeo) {
+        const canopyMesh = new THREE.InstancedMesh(canopyGeo, this.foliageMaterial, list.length);
+        list.forEach((it, i) => {
+          q.setFromAxisAngle(up, it.rotY);
+          p.set(it.x, it.y, it.z);
+          s.setScalar(it.scale);
+          m4.compose(p, q, s);
+          canopyMesh.setMatrixAt(i, m4);
+          col.set(it.tint !== null ? it.tint : 0xffffff);
+          canopyMesh.setColorAt(i, col);
+        });
+        canopyMesh.castShadow = true;
+        canopyMesh.receiveShadow = true;
+        canopyMesh.customDepthMaterial = this.foliageDepthMaterial;
+        canopyMesh.instanceMatrix.needsUpdate = true;
+        if (canopyMesh.instanceColor) canopyMesh.instanceColor.needsUpdate = true;
+        canopyMesh.computeBoundingSphere();
+        this.scene.add(canopyMesh);
+      }
+    }
+
+    // Vintage lantern bulbs (Sakura Avenue)
+    const vintageLamps = this.items.vintageLamp || [];
+    if (vintageLamps.length) {
+      this.vintageLampMat = new THREE.MeshBasicMaterial({ color: 0xe8e2d0 });
+      this.vintageLampBulbMesh = new THREE.InstancedMesh(this.geos.vintageLampBulb, this.vintageLampMat, vintageLamps.length);
+      vintageLamps.forEach((l, i) => {
+        q.setFromAxisAngle(up, l.rotY);
+        const fx = -Math.sin(l.rotY) * 0.72 * l.scale;
+        const fz = -Math.cos(l.rotY) * 0.72 * l.scale;
+        p.set(l.x + fx, l.y + 4.10 * l.scale, l.z + fz);
+        s.setScalar(l.scale);
+        m4.compose(p, q, s);
+        this.vintageLampBulbMesh.setMatrixAt(i, m4);
+      });
+      this.vintageLampBulbMesh.instanceMatrix.needsUpdate = true;
+      this.vintageLampBulbMesh.computeBoundingSphere();
+      this.scene.add(this.vintageLampBulbMesh);
     }
 
     // Traffic light lamps (colour changes with the light phase)
@@ -287,6 +606,9 @@ export class Props {
     const nf = Math.max(0, Math.min(1, nightFactor));
     if (this.streetLampMat) {
       this.streetLampMat.color.setHex(isNight ? 0xfff6b8 : 0x9aa3ad);
+    }
+    if (this.vintageLampMat) {
+      this.vintageLampMat.color.setHex(isNight ? 0xffdfa0 : 0xe8e2d0);
     }
     if (this.streetLampBeamMat) {
       this.streetLampBeamMat.uniforms.uIntensity.value = nf * 0.22;

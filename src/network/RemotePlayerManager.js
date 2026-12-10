@@ -42,7 +42,40 @@ function createWeaponMeshesForSocket(socket) {
   rStock.position.set(0, 0.02, 0.05);
   rifle.add(rBody, rMag, rStock);
 
-  const list = [null, pistol, smg, shotgun, rifle];
+  const rpg = new THREE.Group();
+  const rpgTubeGeo = new THREE.CylinderGeometry(0.046, 0.046, 0.94, 8);
+  rpgTubeGeo.rotateX(Math.PI / 2);
+  const rpgTube = new THREE.Mesh(rpgTubeGeo, new THREE.MeshStandardMaterial({ color: 0x2b3824, roughness: 0.6 }));
+  rpgTube.position.set(0, 0.04, -0.05);
+
+  const heatShieldGeo = new THREE.CylinderGeometry(0.056, 0.056, 0.32, 8);
+  heatShieldGeo.rotateX(Math.PI / 2);
+  const heatShield = new THREE.Mesh(heatShieldGeo, woodMat);
+  heatShield.position.set(0, 0.04, -0.10);
+
+  const exhaustGeo = new THREE.CylinderGeometry(0.046, 0.082, 0.16, 8);
+  exhaustGeo.rotateX(Math.PI / 2);
+  const exhaust = new THREE.Mesh(exhaustGeo, gunMetal);
+  exhaust.position.set(0, 0.04, 0.44);
+
+  const rGrip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.15, 0.07), darkGrip);
+  rGrip.position.set(0, -0.07, -0.06);
+
+  const warhead = new THREE.Group();
+  const warheadMat = new THREE.MeshStandardMaterial({ color: 0x3d4f2e, roughness: 0.5 });
+  const coneGeo = new THREE.ConeGeometry(0.078, 0.20, 8);
+  coneGeo.rotateX(-Math.PI / 2);
+  const nose = new THREE.Mesh(coneGeo, warheadMat);
+  nose.position.set(0, 0.04, -0.74);
+  const bodyGeo = new THREE.CylinderGeometry(0.078, 0.078, 0.16, 8);
+  bodyGeo.rotateX(Math.PI / 2);
+  const body = new THREE.Mesh(bodyGeo, warheadMat);
+  body.position.set(0, 0.04, -0.58);
+  warhead.add(nose, body);
+
+  rpg.add(rpgTube, heatShield, exhaust, rGrip, warhead);
+
+  const list = [null, pistol, smg, shotgun, rifle, rpg];
   for (let i = 1; i < list.length; i++) {
     list[i].visible = false;
     socket.add(list[i]);

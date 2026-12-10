@@ -12,6 +12,7 @@ Detailed specifications are organized by domain in the [`docs/`](file:///d:/My%2
 | Document | Domain | Key Systems Covered |
 |---|---|---|
 | [**`character.md`**](file:///d:/My%20Side%20Projects/GTA%20online/docs/character.md) | Character & Traversal | Humanoid rig, WASD movement, sprint stamina, curb step-up, ADS aim strafe, vitals & hospital respawn |
+| [**`blender_pipeline.md`**](file:///d:/My%20Side%20Projects/GTA%20online/docs/blender_pipeline.md) | Blender MCP & 3D Pipeline | Shared 19-bone rig, 15-clip `humanoid_anims.glb` library, 1-draw-call vertex-color NPC & car optimization, gradual `.glb` upgrade architecture |
 | [**`vehicles.md`**](file:///d:/My%20Side%20Projects/GTA%20online/docs/vehicles.md) | Vehicle Physics & Driving | 2D velocity vector mechanics, drift grip decay, 5 vehicle classes, 5-speed auto transmission, pairwise collisions & explosions |
 | [**`weapons.md`**](file:///d:/My%20Side%20Projects/GTA%20online/docs/weapons.md) | Combat & Weapons | 5 weapons, magazine clips, reload `[R]`, spread cones, camera recoil, building occlusion raycasting, headshots, tracers |
 | [**`npc.md`**](file:///d:/My%20Side%20Projects/GTA%20online/docs/npc.md) | Living City NPCs & AI | Civilian, gang & police roles, sidewalk graph traversal, traffic-light crosswalks, panic flee, gang combat, ragdoll physics, cash drops |
@@ -21,6 +22,9 @@ Detailed specifications are organized by domain in the [`docs/`](file:///d:/My%2
 | [**`missions.md`**](file:///d:/My%20Side%20Projects/GTA%20online/docs/missions.md) | Missions & Economy | Wallet balance, cash drop economy, interactive zone triggers, Mission class blueprint, checkpoint races, taxi fares, heists |
 | [**`audio.md`**](file:///d:/My%20Side%20Projects/GTA%20online/docs/audio.md) | Audio Synthesizer | 100% procedural Web Audio, engine RPM synth, tire skids, gunfire, dual-tone horn, distance-attenuated sirens, 3 radio stations |
 | [**`ui.md`**](file:///d:/My%20Side%20Projects/GTA%20online/docs/ui.md) | UI, HUD & Controls | Rotating minimap radar, vitals gradient bars, cash readout, wanted stars, SVG tachometer / speedometer, action prompts, keybinds |
+| [**`qa_and_perf_workflow.md`**](file:///d:/My%20Side%20Projects/GTA%20online/docs/qa_and_perf_workflow.md) | QA & Performance Workflow | `.env` dev flags, `[F3]`/`[F4]`/`[F5]` live 2D AI debug radar, `DevPerfLogger` + `DevAIQALogger` logs, invariant thresholds & post-feature summary template |
+| [**`video_reel_pipeline.md`**](file:///d:/My%20Side%20Projects/GTA%20online/docs/video_reel_pipeline.md) | Automated Video Reel Pipeline | `?reel=<name>` cutscenes, deterministic 30 FPS Playwright capture, FFmpeg `9:16` + Sinhala `Nirmala UI` captions + Gemini TTS voiceover (`video-editor`), QA checks & TikTok Studio upload |
+| [**`gta_v_feature_backlog.md`**](file:///d:/My%20Side%20Projects/GTA%20online/docs/gta_v_feature_backlog.md) | GTA V Feature Backlog | Future mechanics researched from GTA V Enhanced & classic GTA, mapped to engine modules for AI-assisted implementation |
 
 ---
 
@@ -87,7 +91,7 @@ Gameplay systems communicate via the shared `EventBus` (`src/core/EventBus.js`):
 
 ## Golden Rules for AI Agents Modifying Code
 
-1. **Maintain Zero-Asset Architecture**: All models, textures, and sounds must remain procedural. Do not import external `.gltf`, `.obj`, `.png`, or `.mp3` files.
+1. **Hybrid Procedural + Blender `.glb` Architecture**: Keep instant procedural `V2` fallbacks so entities never stall while streaming `.glb` models. For high-count crowd NPCs and traffic vehicles created in Blender, follow the **1-Draw-Call Vertex Color / Palette Atlas Standard** in [`docs/blender_pipeline.md`](file:///d:/My%20Side%20Projects/GTA%20online/docs/blender_pipeline.md) and reuse [`public/models/humanoid_anims.glb`](file:///d:/My%20Side%20Projects/GTA%20online/public/models/humanoid_anims.glb) on the shared 19-bone `GTA_Player_Rig`.
 2. **Respect Heading Conventions**: `yaw = 0` points along world `-Z`. Use `yawFromDir(dx, dz)` and `wrapAngle()` from `MathUtils.js` for rotational calculations.
 3. **Avoid Frame Allocations**: Do not instantiate `new THREE.Vector3()` or `new THREE.BufferGeometry()` inside inner frame loops; reuse temporary scratch vectors.
 4. **Preserve Spatial Hash Efficiency**: Static colliders must be registered into `StaticColliders` rather than performing naive global array distance searches.

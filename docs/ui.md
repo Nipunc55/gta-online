@@ -5,6 +5,11 @@ The UI and HUD layer presents real-time gameplay feedback, including a rotating 
 
 ## Source Files
 - HUD & Minimap Controller: [`src/ui/HUD.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/HUD.js)
+- Dev Mode Stats Session Panel: [`src/ui/DevStatsPanel.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/DevStatsPanel.js)
+- Dev Environment Config: [`src/core/DevConfig.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/DevConfig.js)
+- Dev Perf Telemetry Aggregator: [`src/core/DevPerfLogger.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/DevPerfLogger.js)
+- Vite Dev Perf Middleware: [`tools/viteDevPerfPlugin.js`](file:///d:/My%20Side%20Projects/GTA%20online/tools/viteDevPerfPlugin.js)
+- Runtime Illustrated Map & `[M]` Full-Map Overlay: [`src/world/MapRenderer.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/MapRenderer.js)
 - Speedometer & Tachometer: [`src/ui/Speedometer.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/Speedometer.js)
 - Radio Notification Wheel: [`src/ui/RadioWheel.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/RadioWheel.js)
 - Visual Styles: [`src/ui/styles.css`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/styles.css)
@@ -95,7 +100,24 @@ When the player enters any vehicle, the bottom-right HUD container appears:
 | **E** | — | Sound Horn / Toggle Police Siren |
 | **H / L** | — | Toggle Vehicle Headlights |
 | **C** | — | Toggle Chase / Hood Camera Angle |
-| **Esc / P** | Pause Menu / Controls Overview | Pause Menu / Controls Overview |
+| **M** | Open / Close Full-Screen Illustrated Map (Scroll to Zoom, Drag to Pan) | Open / Close Full-Screen Illustrated Map |
+| **P** | Download Full-Res Map PNG (when `[M]` map open) / Pause Menu | Download Full-Res Map PNG (when `[M]` map open) / Pause Menu |
+| **Esc** | Close Map Overlay / Pause Menu | Close Map Overlay / Pause Menu |
+| **F3** | Collapse / Expand Dev Stats Session Panel (Dev Mode only) | Collapse / Expand Dev Stats Session Panel (Dev Mode only) |
+| **Shift + F3** | Show / Hide Dev Stats Session Panel (Dev Mode only) | Show / Hide Dev Stats Session Panel (Dev Mode only) |
+| **F4** | Capture Perf Snapshot Bookmark & Flush to `logs/perf/<feature>/` (Dev Mode only) | Capture Perf Snapshot Bookmark & Flush to `logs/perf/<feature>/` (Dev Mode only) |
+
+---
+
+## Dev Mode, Top-Right Dev Stats & Feature-Foldered Perf Logging
+
+Controlled via Vite environment variables (`.env` for dev, `.env.production` for production builds, `.env.example` as template, parsed in [`DevConfig.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/DevConfig.js)):
+- `VITE_DEV_MODE=true` enables developer mode (`false` in `.env.production`).
+- `VITE_DEV_STATS=true` renders [`DevStatsPanel`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/DevStatsPanel.js) docked at top-right (`#dev-stats-panel`) showing FPS, 60-sample sparkline, `FRAME` / `SIM / RND` ms, low FPS, color-coded WebGL draw calls, triangles, geometries/textures, JS heap memory, active vehicle & NPC counts, quality/DPR, session mode/ping, session uptime, and player world coordinates/state.
+- `VITE_DEV_PERF_LOG=true` enables [`DevPerfLogger`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/DevPerfLogger.js) to aggregate 1-second buckets, auto-detect frame hitches (`>50ms`) and draw-call/texture jumps, capture a one-shot subsystem `sceneBreakdown`, and batch-flush via `POST /__dev-perf-log` ([`viteDevPerfPlugin.js`](file:///d:/My%20Side%20Projects/GTA%20online/tools/viteDevPerfPlugin.js)) into `logs/perf/<feature>/`:
+  - `VITE_DEV_PERF_FEATURE=baseline` sets the folder name (`auto` or blank resolves from the current git branch; `?perfFeature=<name>` overrides per tab).
+  - Writes `latest-summary.json` (compact rollup + `byDistrict`, `byState`, `topHitches`, `bookmarks`, `sceneBreakdown`), rotating `session-*.jsonl` (last 5 sessions per feature), and `logs/perf/index.json`.
+- Sets `--dev-stats-offset-y` on `#hud-overlay` so `.hud-top-right` (Wanted Stars, Cash, Bank, Weapon) automatically shifts below the panel with zero overlap in both expanded and `[F3]` collapsed states.
 
 ---
 
@@ -109,7 +131,8 @@ When the player enters any vehicle, the bottom-right HUD container appears:
 | **Radio Station Wheel** | Notification pop-up banner on station switch | Implemented in [`RadioWheel.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/RadioWheel.js) | ✅ Implemented |
 | **Action Prompts** | Dynamic context prompt for vehicle entry / zones | Implemented in [`HUD.js#L31-L42`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/HUD.js#L31-L42) | ✅ Implemented |
 | **Vitals & Wanted Stars** | Health, armor, stamina, cash counter, 1–5 stars | Implemented in [`HUD.js#L46-L100`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/HUD.js#L46-L100) | ✅ Implemented |
-| **GPS Minimap Route Overlay** | Waypoint navigation polyline | Not implemented | ❌ Not implemented |
+| **GPS Minimap Route Overlay** | Waypoint navigation polyline | Implemented in [`HUD.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/HUD.js) (BFS road route + direct air vector when flying) | ✅ Implemented |
+| **Illustrated 2D Baked Radar & `[M]` Full-Screen Map** | High-res `2400×1287` illustrated 2D map baked at startup for circular radar, zoomable/pannable `[M]` map overlay with landmark pins & `[P]` PNG download | Implemented in [`MapRenderer.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/world/MapRenderer.js), [`HUD.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/ui/HUD.js), & [`main.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/main.js) | ✅ Implemented |
 
 ---
 

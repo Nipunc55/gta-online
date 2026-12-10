@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { createHumanoid, animateHumanoid } from '../entities/HumanoidModel.js';
+import { buildVehicleModel } from '../entities/VehicleModels.js';
 import { clamp, lerp } from './MathUtils.js';
-import { CURB_H } from '../world/CityLayout.js';
+import { CURB_H, CARTEL_ISLAND } from '../world/CityLayout.js';
 
 function easeInOutCubic(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -28,6 +29,7 @@ export class CutsceneDirector {
     this.shots = [];
     this.subtitles = [];
     this.cues = [];
+    this.titleWindows = [];
     this.onCompleteCallback = null;
 
     // Temporary 3D actors & props spawned for the active cutscene
@@ -82,8 +84,15 @@ export class CutsceneDirector {
       if (obj && obj.parent) obj.parent.remove(obj);
     }
     this.tempObjects = [];
+    this.titleWindows = [];
     this.guardRig = null;
     this.gateMesh = null;
+    this.hideOverlay = false;
+  }
+
+  getFocusPosition() {
+    if (!this.isPlaying) return null;
+    return this._lookPos || this.camera.position;
   }
 
   /**
@@ -256,7 +265,10 @@ export class CutsceneDirector {
           playerCar.mesh.position.copy(playerCar.position);
           if (playerCar.model && playerCar.model.wheels) {
             const spin = (1 - carProgress) * dt * 14;
-            for (const w of playerCar.model.wheels) w.rotation.x += spin;
+            for (const w of playerCar.model.wheels) {
+              if (w.spin) w.spin.rotation.x += spin;
+              else if (w.rotation) w.rotation.x += spin;
+            }
           }
         }
       },
@@ -365,7 +377,11 @@ export class CutsceneDirector {
     this.isPlaying = true;
 
     // Show letterbox overlay and hide standard HUD
-    this.overlayEl.classList.remove('cutscene-hidden');
+    if (!this.hideOverlay) {
+      this.overlayEl.classList.remove('cutscene-hidden');
+    } else {
+      this.overlayEl.classList.add('cutscene-hidden');
+    }
     const hudEl = document.getElementById('hud-overlay');
     if (hudEl) hudEl.style.opacity = '0';
 
@@ -435,9 +451,11 @@ export class CutsceneDirector {
     this.game.audio.updateTires(0);
 
     const groundY = CURB_H;
+    const ox = 270;
+    const oz = 180;
     // Stage vehicle parked outside the safehouse bay
-    const carX = 41.2;
-    const carZ = 102.2;
+    const carX = 41.2 + ox;
+    const carZ = 102.2 + oz;
     const carYaw = -2.45;
     activeCar.position.set(carX, this.game.layout.getGroundHeight(carX, carZ), carZ);
     activeCar.velocity.set(0, 0);
@@ -453,17 +471,17 @@ export class CutsceneDirector {
       pantsColor: 0x1e272e,
       skinColor: 0x8d5524
     });
-    const lamarX = 46.2;
-    const lamarZ = 106.4;
+    const lamarX = 46.2 + ox;
+    const lamarZ = 106.4 + oz;
     lamarRig.root.position.set(lamarX, groundY, lamarZ);
     lamarRig.root.rotation.y = 0.55; // facing toward player (-X, -Z)
     this.scene.add(lamarRig.root);
     this.tempObjects.push(lamarRig.root);
 
-    const startPlayerX = 43.0;
-    const startPlayerZ = 102.6;
-    const endPlayerX = 44.8;
-    const endPlayerZ = 105.0;
+    const startPlayerX = 43.0 + ox;
+    const startPlayerZ = 102.6 + oz;
+    const endPlayerX = 44.8 + ox;
+    const endPlayerZ = 105.0 + oz;
     const talkYaw = Math.PI + 0.55; // facing Lamar (+X, +Z)
     const finalPlayerYaw = 0.35;    // facing North-West toward the street & car
 
@@ -479,10 +497,10 @@ export class CutsceneDirector {
       {
         start: 0.0,
         end: 3.6,
-        camStart: new THREE.Vector3(32.0, 12.5, 92.0),
-        camEnd: new THREE.Vector3(38.5, 3.2, 98.5),
-        lookStart: new THREE.Vector3(46.0, 3.5, 108.0),
-        lookEnd: new THREE.Vector3(44.8, 1.5, 105.2),
+        camStart: new THREE.Vector3(32.0 + ox, 12.5, 92.0 + oz),
+        camEnd: new THREE.Vector3(38.5 + ox, 3.2, 98.5 + oz),
+        lookStart: new THREE.Vector3(46.0 + ox, 3.5, 108.0 + oz),
+        lookEnd: new THREE.Vector3(44.8 + ox, 1.5, 105.2 + oz),
         fovStart: 54,
         fovEnd: 48,
         ease: easeInOutCubic,
@@ -501,10 +519,10 @@ export class CutsceneDirector {
       {
         start: 3.6,
         end: 7.8,
-        camStart: new THREE.Vector3(48.4, 1.68, 103.2),
-        camEnd: new THREE.Vector3(47.8, 1.65, 102.6),
-        lookStart: new THREE.Vector3(45.2, 1.48, 105.6),
-        lookEnd: new THREE.Vector3(45.5, 1.52, 105.8),
+        camStart: new THREE.Vector3(48.4 + ox, 1.68, 103.2 + oz),
+        camEnd: new THREE.Vector3(47.8 + ox, 1.65, 102.6 + oz),
+        lookStart: new THREE.Vector3(45.2 + ox, 1.48, 105.6 + oz),
+        lookEnd: new THREE.Vector3(45.5 + ox, 1.52, 105.8 + oz),
         fovStart: 44,
         fovEnd: 42,
         ease: easeInOutCubic,
@@ -520,10 +538,10 @@ export class CutsceneDirector {
       {
         start: 7.8,
         end: 11.4,
-        camStart: new THREE.Vector3(43.4, 1.72, 103.6),
-        camEnd: new THREE.Vector3(43.8, 1.78, 104.0),
-        lookStart: new THREE.Vector3(46.5, 1.52, 106.8),
-        lookEnd: new THREE.Vector3(46.2, 1.55, 106.4),
+        camStart: new THREE.Vector3(43.4 + ox, 1.72, 103.6 + oz),
+        camEnd: new THREE.Vector3(43.8 + ox, 1.78, 104.0 + oz),
+        lookStart: new THREE.Vector3(46.5 + ox, 1.52, 106.8 + oz),
+        lookEnd: new THREE.Vector3(46.2 + ox, 1.55, 106.4 + oz),
         fovStart: 45,
         fovEnd: 48,
         ease: easeInOutCubic,
@@ -536,13 +554,13 @@ export class CutsceneDirector {
       {
         start: 11.4,
         end: 12.8,
-        camStart: new THREE.Vector3(43.8, 1.78, 104.0),
+        camStart: new THREE.Vector3(43.8 + ox, 1.78, 104.0 + oz),
         camEnd: new THREE.Vector3(
           endPlayerX + Math.sin(finalPlayerYaw) * 4.2 + Math.cos(finalPlayerYaw) * 0.35,
           groundY + 1.55 + Math.sin(0.22) * 4.2,
           endPlayerZ + Math.cos(finalPlayerYaw) * 4.2 - Math.sin(finalPlayerYaw) * 0.35
         ),
-        lookStart: new THREE.Vector3(46.2, 1.55, 106.4),
+        lookStart: new THREE.Vector3(46.2 + ox, 1.55, 106.4 + oz),
         lookEnd: new THREE.Vector3(
           endPlayerX + Math.cos(finalPlayerYaw) * 0.35,
           groundY + 1.55,
@@ -890,7 +908,9 @@ export class CutsceneDirector {
     this.game.audio.updateTires(0);
 
     const groundY = CURB_H;
-    activeCar.position.set(41.2, this.game.layout.getGroundHeight(41.2, 102.2), 102.2);
+    const ox = 270;
+    const oz = 180;
+    activeCar.position.set(41.2 + ox, this.game.layout.getGroundHeight(41.2 + ox, 102.2 + oz), 102.2 + oz);
     activeCar.velocity.set(0, 0);
     activeCar.speed = 0;
     activeCar.rotationY = -2.45;
@@ -903,7 +923,7 @@ export class CutsceneDirector {
       pantsColor: 0x1e272e,
       skinColor: 0x8d5524
     });
-    lamarRig.root.position.set(46.2, groundY, 106.4);
+    lamarRig.root.position.set(46.2 + ox, groundY, 106.4 + oz);
     lamarRig.root.rotation.y = 0.55;
     this.scene.add(lamarRig.root);
     this.tempObjects.push(lamarRig.root);
@@ -913,12 +933,12 @@ export class CutsceneDirector {
       new THREE.BoxGeometry(0.65, 0.35, 0.45),
       new THREE.MeshStandardMaterial({ color: 0xf1c40f, emissive: 0x7d6608, metalness: 0.7, roughness: 0.25 })
     );
-    caseMesh.position.set(45.5, groundY + 0.2, 105.7);
+    caseMesh.position.set(45.5 + ox, groundY + 0.2, 105.7 + oz);
     this.scene.add(caseMesh);
     this.tempObjects.push(caseMesh);
 
-    const playerX = 44.8;
-    const playerZ = 105.0;
+    const playerX = 44.8 + ox;
+    const playerZ = 105.0 + oz;
     const talkYaw = Math.PI + 0.55;
     const finalPlayerYaw = 0.0;
 
@@ -934,10 +954,10 @@ export class CutsceneDirector {
       {
         start: 0.0,
         end: 4.0,
-        camStart: new THREE.Vector3(44.2, 0.75, 106.8),
-        camEnd: new THREE.Vector3(43.5, 1.65, 106.2),
-        lookStart: new THREE.Vector3(45.5, 0.35, 105.7),
-        lookEnd: new THREE.Vector3(45.6, 1.48, 105.8),
+        camStart: new THREE.Vector3(44.2 + ox, 0.75, 106.8 + oz),
+        camEnd: new THREE.Vector3(43.5 + ox, 1.65, 106.2 + oz),
+        lookStart: new THREE.Vector3(45.5 + ox, 0.35, 105.7 + oz),
+        lookEnd: new THREE.Vector3(45.6 + ox, 1.48, 105.8 + oz),
         fovStart: 42,
         fovEnd: 46,
         ease: easeInOutCubic,
@@ -947,14 +967,14 @@ export class CutsceneDirector {
           animateHumanoid(lamarRig, dt, { moving: false, sprinting: false, aiming: false });
         }
       },
-      // SHOT 2 (4.0s - 8.2s): Hero crane shot rising high above Downtown Vice City skyline
+      // SHOT 2 (4.0s - 8.2s): Hero crane shot rising high above Lamar's Villa
       {
         start: 4.0,
         end: 8.2,
-        camStart: new THREE.Vector3(42.0, 2.2, 99.0),
-        camEnd: new THREE.Vector3(26.0, 18.0, 82.0),
-        lookStart: new THREE.Vector3(45.5, 1.5, 105.5),
-        lookEnd: new THREE.Vector3(45.0, 6.0, 115.0),
+        camStart: new THREE.Vector3(42.0 + ox, 2.2, 99.0 + oz),
+        camEnd: new THREE.Vector3(26.0 + ox, 18.0, 82.0 + oz),
+        lookStart: new THREE.Vector3(45.5 + ox, 1.5, 105.5 + oz),
+        lookEnd: new THREE.Vector3(45.0 + ox, 6.0, 115.0 + oz),
         fovStart: 48,
         fovEnd: 56,
         ease: easeInOutCubic,
@@ -967,13 +987,13 @@ export class CutsceneDirector {
       {
         start: 8.2,
         end: 9.6,
-        camStart: new THREE.Vector3(26.0, 18.0, 82.0),
+        camStart: new THREE.Vector3(26.0 + ox, 18.0, 82.0 + oz),
         camEnd: new THREE.Vector3(
           playerX + Math.sin(finalPlayerYaw) * 4.2 + Math.cos(finalPlayerYaw) * 0.35,
           groundY + 1.55 + Math.sin(0.22) * 4.2,
           playerZ + Math.cos(finalPlayerYaw) * 4.2 - Math.sin(finalPlayerYaw) * 0.35
         ),
-        lookStart: new THREE.Vector3(45.0, 6.0, 115.0),
+        lookStart: new THREE.Vector3(45.0 + ox, 6.0, 115.0 + oz),
         lookEnd: new THREE.Vector3(
           playerX + Math.cos(finalPlayerYaw) * 0.35,
           groundY + 1.55,
@@ -1015,13 +1035,1337 @@ export class CutsceneDirector {
     this._startSequence(9.6, playerX, groundY, playerZ, finalPlayerYaw, onComplete);
   }
 
+  /**
+   * Mission 6 Mid-Cutscene: "VIP Extraction" — Limousine arrives at Vice Galleria Mall (Block [3, 3]),
+   * Don Moretti & Isabella step out, and the player cuts them off in the black Rumpo Van to grab Isabella.
+   */
+  playMallKidnapCutscene(vanVehicle, onComplete = null) {
+    this.cleanupTempObjects();
+    this.setTitleCard(
+      'VICE GALLERIA MALL',
+      'MIDTOWN CENTRAL — MORETTI ARRIVAL',
+      'AMBUSH CUTSCENE'
+    );
+
+    const { player, hud, speedometer, police } = this.game;
+    if (player.inVehicle && player.currentVehicle) {
+      player.exitVehicle();
+    }
+    if (police) police.clearPolice();
+    speedometer.hide();
+    hud.hideActionPrompt();
+    this.game.audio.updateEngine(0, 0, false);
+    this.game.audio.updateTires(0);
+
+    const curbY = CURB_H;
+    const roadY = 0.0;
+
+    // 1. Spawn the Stretch Limousine pulling up along the mall curb (z = -83.5)
+    const limoModel = buildVehicleModel('limo', 0x0d0f12);
+    limoModel.root.position.set(-64.0, roadY, -83.8);
+    limoModel.root.rotation.y = -Math.PI / 2; // Facing +X (east)
+    this.scene.add(limoModel.root);
+    this.tempObjects.push(limoModel.root);
+
+    // 2. Spawn Don Salvatore Moretti (Mafia Boss in dark pinstriped suit)
+    const bossRig = createHumanoid({
+      role: 'civilian',
+      shirtColor: 0x1c1f26,
+      pantsColor: 0x111318,
+      skinColor: 0xd9a077,
+      glasses: true
+    });
+    bossRig.root.position.set(-48.2, curbY, -80.2);
+    bossRig.root.rotation.y = Math.PI; // Facing +Z toward mall entrance
+    bossRig.root.visible = false;
+    this.scene.add(bossRig.root);
+    this.tempObjects.push(bossRig.root);
+
+    // 3. Spawn Isabella Moretti (Mafia Boss's Daughter in luxury designer dress)
+    const daughterRig = createHumanoid({
+      role: 'civilian',
+      gender: 'female',
+      wardrobe: 'sundress',
+      hairStyle: 'hairLong',
+      hairColor: 0x1a120b,
+      shirtColor: 0xd81b60,
+      skinColor: 0xe8b490
+    });
+    daughterRig.root.position.set(-46.5, curbY, -80.2);
+    daughterRig.root.rotation.y = Math.PI;
+    daughterRig.root.visible = false;
+    this.scene.add(daughterRig.root);
+    this.tempObjects.push(daughterRig.root);
+
+    // 4. Spawn 2 Moretti Bodyguards in dark suits
+    const guard1Rig = createHumanoid({
+      role: 'gang',
+      shirtColor: 0x181a1f,
+      pantsColor: 0x101216,
+      skinColor: 0xc68b59,
+      glasses: true
+    });
+    guard1Rig.root.position.set(-50.5, curbY, -80.5);
+    guard1Rig.root.rotation.y = Math.PI;
+    guard1Rig.root.visible = false;
+    this.scene.add(guard1Rig.root);
+    this.tempObjects.push(guard1Rig.root);
+
+    const guard2Rig = createHumanoid({
+      role: 'gang',
+      shirtColor: 0x181a1f,
+      pantsColor: 0x101216,
+      skinColor: 0x8d5524,
+      glasses: true
+    });
+    guard2Rig.root.position.set(-44.2, curbY, -80.5);
+    guard2Rig.root.rotation.y = Math.PI;
+    guard2Rig.root.visible = false;
+    this.scene.add(guard2Rig.root);
+    this.tempObjects.push(guard2Rig.root);
+
+    // Stage the Player's Black Rumpo Van off-screen East ready to screech in
+    const vanStartX = -24.0;
+    const vanStopX = -44.8;
+    const vanZ = -79.2;
+    const vanYaw = Math.PI / 2; // Facing -X (west)
+    if (vanVehicle) {
+      vanVehicle.position.set(vanStartX, roadY, vanZ);
+      vanVehicle.velocity.set(0, 0);
+      vanVehicle.speed = 0;
+      vanVehicle.rotationY = vanYaw;
+      vanVehicle.mesh.position.copy(vanVehicle.position);
+      vanVehicle.mesh.rotation.set(0, vanYaw, 0);
+    }
+
+    // Hide player until Shot 3 grab
+    player.position.set(-44.8, curbY, -77.6);
+    player.mesh.position.copy(player.position);
+    player.mesh.visible = false;
+
+    this.shots = [
+      // SHOT 1 (0.0s - 4.2s): Stretch Limo glides up to Vice Galleria Mall; Don Moretti & Isabella step out
+      {
+        start: 0.0,
+        end: 4.2,
+        camStart: new THREE.Vector3(-56.0, 4.8, -92.5),
+        camEnd: new THREE.Vector3(-49.5, 2.2, -88.2),
+        lookStart: new THREE.Vector3(-52.0, 1.2, -83.5),
+        lookEnd: new THREE.Vector3(-47.2, 1.35, -79.0),
+        fovStart: 50,
+        fovEnd: 46,
+        ease: easeInOutCubic,
+        onUpdate: (localT, dt) => {
+          const limoT = clamp(localT / 0.48, 0, 1);
+          limoModel.root.position.x = lerp(-66.0, -47.5, easeOutCubic(limoT));
+          const steppedOut = localT >= 0.45;
+          bossRig.root.visible = steppedOut;
+          daughterRig.root.visible = steppedOut;
+          guard1Rig.root.visible = steppedOut;
+          guard2Rig.root.visible = steppedOut;
+
+          if (steppedOut) {
+            const walkT = clamp((localT - 0.45) / 0.55, 0, 1);
+            bossRig.root.position.z = lerp(-81.2, -77.6, walkT);
+            daughterRig.root.position.z = lerp(-81.2, -77.4, walkT);
+            guard1Rig.root.position.z = lerp(-81.5, -78.2, walkT);
+            guard2Rig.root.position.z = lerp(-81.5, -78.2, walkT);
+            animateHumanoid(bossRig, dt, { moving: walkT < 0.95, sprinting: false, aiming: false });
+            animateHumanoid(daughterRig, dt, { moving: walkT < 0.95, sprinting: false, aiming: false });
+            animateHumanoid(guard1Rig, dt, { moving: walkT < 0.95, sprinting: false, aiming: false });
+            animateHumanoid(guard2Rig, dt, { moving: walkT < 0.95, sprinting: false, aiming: false });
+          }
+        }
+      },
+      // SHOT 2 (4.2s - 7.8s): Black Rumpo Van screeches right in front of them, cutting off the mall doors!
+      {
+        start: 4.2,
+        end: 7.8,
+        camStart: new THREE.Vector3(-41.0, 1.5, -75.0),
+        camEnd: new THREE.Vector3(-42.5, 1.85, -75.2),
+        lookStart: new THREE.Vector3(-34.0, 1.2, -79.2),
+        lookEnd: new THREE.Vector3(-45.5, 1.3, -78.8),
+        fovStart: 54,
+        fovEnd: 46,
+        ease: easeOutCubic,
+        onUpdate: (localT, dt) => {
+          const vanT = clamp(localT / 0.58, 0, 1);
+          if (vanVehicle) {
+            vanVehicle.position.x = lerp(vanStartX, vanStopX, easeOutCubic(vanT));
+            vanVehicle.mesh.position.copy(vanVehicle.position);
+            // Nose-dive brake pitch
+            const brakePitch = vanT > 0.35 && vanT < 0.85 ? Math.sin(((vanT - 0.35) / 0.5) * Math.PI) * 0.05 : 0;
+            vanVehicle.mesh.rotation.set(0, vanYaw, brakePitch);
+          }
+          bossRig.root.rotation.y = Math.PI * 0.65;
+          daughterRig.root.rotation.y = Math.PI * 0.55;
+          animateHumanoid(bossRig, dt, { moving: false, sprinting: false, aiming: false });
+          animateHumanoid(daughterRig, dt, { moving: false, sprinting: false, aiming: false });
+          animateHumanoid(guard1Rig, dt, { moving: false, sprinting: false, aiming: true });
+          animateHumanoid(guard2Rig, dt, { moving: false, sprinting: false, aiming: true });
+        }
+      },
+      // SHOT 3 (7.8s - 11.8s): Player grabs Isabella into the van while Don Moretti yells in fury
+      {
+        start: 7.8,
+        end: 11.8,
+        camStart: new THREE.Vector3(-48.5, 1.9, -74.6),
+        camEnd: new THREE.Vector3(-47.2, 2.0, -74.8),
+        lookStart: new THREE.Vector3(-45.5, 1.4, -78.4),
+        lookEnd: new THREE.Vector3(-44.8, 1.35, -78.8),
+        fovStart: 45,
+        fovEnd: 48,
+        ease: easeInOutCubic,
+        onUpdate: (localT, dt) => {
+          player.mesh.visible = localT < 0.72;
+          daughterRig.root.visible = localT < 0.65;
+          const grabT = clamp(localT / 0.65, 0, 1);
+          player.position.set(lerp(-45.2, -44.8, grabT), curbY, lerp(-77.3, -78.7, grabT));
+          player.rotationY = Math.PI;
+          player.mesh.position.copy(player.position);
+          player.mesh.rotation.y = player.rotationY;
+          daughterRig.root.position.set(lerp(-46.5, -44.9, grabT), curbY, lerp(-77.4, -78.9, grabT));
+          animateHumanoid(player.rig, dt, { moving: grabT < 0.9, sprinting: true, aiming: false });
+          animateHumanoid(daughterRig, dt, { moving: grabT < 0.9, sprinting: true, aiming: false });
+          animateHumanoid(bossRig, dt, { moving: false, sprinting: false, aiming: false });
+          animateHumanoid(guard1Rig, dt, { moving: false, sprinting: false, aiming: true });
+          animateHumanoid(guard2Rig, dt, { moving: false, sprinting: false, aiming: true });
+        }
+      },
+      // SHOT 4 (11.8s - 14.0s): Swing behind the black Rumpo Van ready to peel out
+      {
+        start: 11.8,
+        end: 14.0,
+        camStart: new THREE.Vector3(-47.2, 2.0, -74.8),
+        camEnd: new THREE.Vector3(-37.2, 3.3, -79.2),
+        lookStart: new THREE.Vector3(-44.8, 1.35, -78.8),
+        lookEnd: new THREE.Vector3(-45.5, 1.2, -79.2),
+        fovStart: 48,
+        fovEnd: 65,
+        ease: easeInOutCubic,
+        onUpdate: (_localT, _dt) => {
+          player.mesh.visible = false;
+          daughterRig.root.visible = false;
+          if (vanVehicle) {
+            vanVehicle.mesh.rotation.set(0, vanYaw, 0);
+          }
+        }
+      }
+    ];
+
+    this.subtitles = [
+      {
+        start: 1.4,
+        end: 4.1,
+        speaker: 'DON MORETTI',
+        color: '#e74c3c',
+        text: 'Take your time inside, Isabella. Nobody touches the Moretti family in this city.'
+      },
+      {
+        start: 4.9,
+        end: 7.7,
+        speaker: 'ISABELLA MORETTI',
+        color: '#f48fb1',
+        text: 'Dad?! Watch out—where did that black van come from?!'
+      },
+      {
+        start: 8.0,
+        end: 10.2,
+        speaker: 'YOU',
+        color: '#f1c40f',
+        text: 'Change of shopping plans, princess. Get in the van—Lamar says hello!'
+      },
+      {
+        start: 10.3,
+        end: 13.4,
+        speaker: 'DON MORETTI',
+        color: '#e74c3c',
+        text: 'Kill him! Lock down the whole city and bring my daughter back!'
+      }
+    ];
+
+    this.cues = [
+      { time: 4.4, fired: false, action: () => this.game.audio.play('carChirp', 0.9) },
+      { time: 5.1, fired: false, action: () => this.game.audio.updateTires(1.0) },
+      { time: 6.4, fired: false, action: () => this.game.audio.updateTires(0.0) },
+      { time: 8.2, fired: false, action: () => this.game.audio.play('doorOpen', 0.95) }
+    ];
+
+    const finalVanX = vanStopX;
+    const finalVanZ = vanZ;
+    this._startSequence(14.0, finalVanX, roadY, finalVanZ, vanYaw, () => {
+      if (vanVehicle) {
+        vanVehicle.position.set(finalVanX, roadY, finalVanZ);
+        vanVehicle.rotationY = vanYaw;
+        vanVehicle.mesh.position.copy(vanVehicle.position);
+        vanVehicle.mesh.rotation.set(0, vanYaw, 0);
+        if (!player.inVehicle) {
+          player.enterVehicle(vanVehicle);
+          this.game.cameraController.setMode('VEHICLE', vanVehicle.rotationY);
+          this.game.speedometer.show();
+        }
+      }
+      if (onComplete) onComplete();
+    });
+  }
+
+  /**
+   * Mission 6 Finale Cutscene: Delivering Isabella Moretti to Lamar's Downtown Safehouse.
+   */
+  playKidnapFinaleCutscene(vanVehicle, onComplete = null) {
+    this.cleanupTempObjects();
+    this.setTitleCard(
+      'SAFEHOUSE EXTRACTION COMPLETE',
+      'MORETTI LEVERAGE SECURED — $25,000 WIRE',
+      'CHAPTER 2 COMPLETE'
+    );
+
+    const { player, hud, speedometer } = this.game;
+    if (player.inVehicle && player.currentVehicle) {
+      player.exitVehicle();
+    }
+    speedometer.hide();
+    hud.hideActionPrompt();
+    this.game.audio.updateEngine(0, 0, false);
+    this.game.audio.updateTires(0);
+
+    const groundY = CURB_H;
+    const ox = 270;
+    const oz = 180;
+    if (vanVehicle) {
+      vanVehicle.position.set(41.0 + ox, this.game.layout.getGroundHeight(41.0 + ox, 102.0 + oz), 102.0 + oz);
+      vanVehicle.velocity.set(0, 0);
+      vanVehicle.speed = 0;
+      vanVehicle.rotationY = -2.4;
+      vanVehicle.mesh.position.copy(vanVehicle.position);
+      vanVehicle.mesh.rotation.set(0, -2.4, 0);
+    }
+
+    const lamarRig = createHumanoid({
+      role: 'civilian',
+      shirtColor: 0x2ecc71,
+      pantsColor: 0x1e272e,
+      skinColor: 0x8d5524
+    });
+    lamarRig.root.position.set(46.2 + ox, groundY, 106.4 + oz);
+    lamarRig.root.rotation.y = 0.55;
+    this.scene.add(lamarRig.root);
+    this.tempObjects.push(lamarRig.root);
+
+    const daughterRig = createHumanoid({
+      role: 'civilian',
+      gender: 'female',
+      wardrobe: 'sundress',
+      hairStyle: 'hairLong',
+      hairColor: 0x1a120b,
+      shirtColor: 0xd81b60,
+      skinColor: 0xe8b490
+    });
+    daughterRig.root.position.set(43.2 + ox, groundY, 105.6 + oz);
+    daughterRig.root.rotation.y = -0.3;
+    this.scene.add(daughterRig.root);
+    this.tempObjects.push(daughterRig.root);
+
+    const playerX = 44.6 + ox;
+    const playerZ = 104.8 + oz;
+    const talkYaw = Math.PI + 0.55;
+    const finalPlayerYaw = 0.25;
+
+    player.position.set(playerX, groundY, playerZ);
+    player.velocity.set(0, 0, 0);
+    player.rotationY = talkYaw;
+    player.mesh.visible = true;
+    player.mesh.position.copy(player.position);
+    player.mesh.rotation.set(0, talkYaw, 0);
+
+    this.shots = [
+      {
+        start: 0.0,
+        end: 4.5,
+        camStart: new THREE.Vector3(36.0 + ox, 4.5, 96.0 + oz),
+        camEnd: new THREE.Vector3(41.5 + ox, 2.1, 101.2 + oz),
+        lookStart: new THREE.Vector3(44.5 + ox, 1.5, 105.0 + oz),
+        lookEnd: new THREE.Vector3(45.2 + ox, 1.5, 105.6 + oz),
+        fovStart: 50,
+        fovEnd: 44,
+        ease: easeInOutCubic,
+        onUpdate: (_localT, dt) => {
+          animateHumanoid(player.rig, dt, { moving: false, sprinting: false, aiming: false });
+          animateHumanoid(lamarRig, dt, { moving: false, sprinting: false, aiming: false });
+          animateHumanoid(daughterRig, dt, { moving: false, sprinting: false, aiming: false });
+        }
+      },
+      {
+        start: 4.5,
+        end: 8.6,
+        camStart: new THREE.Vector3(42.5 + ox, 1.85, 102.8 + oz),
+        camEnd: new THREE.Vector3(
+          playerX + Math.sin(finalPlayerYaw) * 4.2 + Math.cos(finalPlayerYaw) * 0.35,
+          groundY + 1.55 + Math.sin(0.22) * 4.2,
+          playerZ + Math.cos(finalPlayerYaw) * 4.2 - Math.sin(finalPlayerYaw) * 0.35
+        ),
+        lookStart: new THREE.Vector3(46.2 + ox, 1.5, 106.4 + oz),
+        lookEnd: new THREE.Vector3(
+          playerX + Math.cos(finalPlayerYaw) * 0.35,
+          groundY + 1.55,
+          playerZ - Math.sin(finalPlayerYaw) * 0.35
+        ),
+        fovStart: 44,
+        fovEnd: 65,
+        ease: easeInOutCubic,
+        onUpdate: (localT, dt) => {
+          player.rotationY = lerp(talkYaw - Math.PI * 2, finalPlayerYaw, easeInOutCubic(localT));
+          player.mesh.rotation.y = player.rotationY;
+          animateHumanoid(player.rig, dt, { moving: false, sprinting: false, aiming: false });
+          animateHumanoid(lamarRig, dt, { moving: false, sprinting: false, aiming: false });
+        }
+      }
+    ];
+
+    this.subtitles = [
+      {
+        start: 0.4,
+        end: 4.3,
+        speaker: 'LAMAR',
+        color: '#2ecc71',
+        text: "Clean snatch! Don Moretti's phone is already blowing up—we hold all the cards now."
+      },
+      {
+        start: 4.5,
+        end: 8.2,
+        speaker: 'YOU',
+        color: '#f1c40f',
+        text: 'Just wire my $25K cut, Lamar. Let the Moretti family sweat this one out.'
+      }
+    ];
+
+    this.cues = [
+      { time: 0.3, fired: false, action: () => this.game.audio.play('carChirp', 0.85) },
+      { time: 4.4, fired: false, action: () => this.game.audio.play('missionPassed', 1.0) }
+    ];
+
+    this._startSequence(8.6, playerX, groundY, playerZ, finalPlayerYaw, onComplete);
+  }
+
+  /**
+   * Mission 7 ("SKYHAMMER PURSUIT") Intro Cutscene:
+   * 3-shot aerial briefing showcasing the gunship spooling up, Enzo Conti's armored
+   * gold Infernus SV & escort SUVs peeling out on the boulevard, and cockpit target lock.
+   */
+  playSkyhammerIntroCutscene(heli, targetCar, escorts = [], onComplete = null) {
+    this.cleanupTempObjects();
+    this.setTitleCard(
+      'SKYHAMMER PURSUIT',
+      'AERIAL INTERCEPT — LOS SANTOS TO ESCOBAR INTL',
+      'TACTICAL BRIEFING'
+    );
+
+    const { cameraController, hud, speedometer } = this.game;
+    hud.hideActionPrompt();
+    speedometer.hide();
+
+    const hx = heli ? heli.position.x : -135;
+    const hy = heli ? heli.position.y : 14.5;
+    const hz = heli ? heli.position.z : -155;
+    const hYaw = heli ? heli.rotationY : Math.PI;
+    const hFwdX = -Math.sin(hYaw);
+    const hFwdZ = -Math.cos(hYaw);
+    const hRightX = Math.cos(hYaw);
+    const hRightZ = -Math.sin(hYaw);
+
+    const cx = targetCar ? targetCar.position.x : 180;
+    const cy = targetCar ? targetCar.position.y : 0;
+    const cz = targetCar ? targetCar.position.z : 0;
+
+    // Spin helicopter rotor smoothly during Shot 1 & Shot 3
+    const spinHeli = (dt) => {
+      if (!heli) return;
+      heli.rotorSpeed = Math.min(1.0, (heli.rotorSpeed || 0.35) + dt * 0.85);
+      heli.rotorAngle += (2.5 + heli.rotorSpeed * 32.0) * dt;
+      if (heli.model.mainRotor) heli.model.mainRotor.rotation.y = heli.rotorAngle;
+      if (heli.model.tailRotor) heli.model.tailRotor.rotation.x = heli.rotorAngle * 1.85;
+    };
+
+    // Subtle convoy peel-out animation during Shot 2 (restored to start on completion)
+    const origTargetPos = targetCar ? targetCar.position.clone() : null;
+    const origEscortPos = escorts.map((e) => (e ? e.position.clone() : null));
+
+    this.shots = [
+      // Shot 1: Low-angle helipad hero shot of twin machine gun pods & spinning rotor
+      {
+        start: 0.0,
+        end: 3.1,
+        camStart: new THREE.Vector3(hx + hFwdX * 8.5 + hRightX * 4.5, hy + 2.2, hz + hFwdZ * 8.5 + hRightZ * 4.5),
+        camEnd: new THREE.Vector3(hx + hFwdX * 7.2 - hRightX * 3.8, hy + 3.8, hz + hFwdZ * 7.2 - hRightZ * 3.8),
+        lookStart: new THREE.Vector3(hx, hy + 1.8, hz),
+        lookEnd: new THREE.Vector3(hx, hy + 2.2, hz),
+        fovStart: 50,
+        fovEnd: 46,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => spinHeli(dt)
+      },
+      // Shot 2: Street-level tracking shot of Enzo's gold Infernus SV & escort Baller SUVs
+      {
+        start: 3.1,
+        end: 6.3,
+        camStart: new THREE.Vector3(cx - 14, cy + 3.4, cz + 7.5),
+        camEnd: new THREE.Vector3(cx - 26, cy + 5.2, cz + 4.5),
+        lookStart: new THREE.Vector3(cx, cy + 1.1, cz),
+        lookEnd: new THREE.Vector3(cx - 10, cy + 1.2, cz),
+        fovStart: 52,
+        fovEnd: 56,
+        ease: easeOutCubic,
+        onUpdate: (rawT, dt) => {
+          spinHeli(dt);
+          if (targetCar && origTargetPos) {
+            targetCar.position.x = origTargetPos.x - rawT * 14;
+            targetCar.mesh.position.copy(targetCar.position);
+          }
+          for (let i = 0; i < escorts.length; i++) {
+            const e = escorts[i];
+            if (e && origEscortPos[i]) {
+              e.position.x = origEscortPos[i].x - rawT * 13.5;
+              e.mesh.position.copy(e.position);
+            }
+          }
+        }
+      },
+      // Shot 3: High behind-the-gunship tactical lock shot ready for liftoff
+      {
+        start: 6.3,
+        end: 8.8,
+        camStart: new THREE.Vector3(hx - hFwdX * 22 + hRightX * 6, hy + 11.5, hz - hFwdZ * 22 + hRightZ * 6),
+        camEnd: new THREE.Vector3(hx - hFwdX * 15.5, hy + 7.2, hz - hFwdZ * 15.5),
+        lookStart: new THREE.Vector3(hx + hFwdX * 12, hy + 1.0, hz + hFwdZ * 12),
+        lookEnd: new THREE.Vector3(hx + hFwdX * 20, hy + 0.5, hz + hFwdZ * 20),
+        fovStart: 58,
+        fovEnd: 65,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => spinHeli(dt)
+      }
+    ];
+
+    this.subtitles = [
+      {
+        start: 0.3,
+        end: 3.0,
+        speaker: 'LAMAR DAVIS',
+        color: '#2ecc71',
+        text: "Moretti's underboss Enzo Conti just jacked our courier! Spool up that gunship!"
+      },
+      {
+        start: 3.2,
+        end: 6.2,
+        speaker: 'LAMAR DAVIS',
+        color: '#2ecc71',
+        text: "He's running a gold armored Infernus SV with two cartel SUVs—heading west for Ocean Bay Bridge!"
+      },
+      {
+        start: 6.3,
+        end: 8.6,
+        speaker: 'YOU',
+        color: '#f1c40f',
+        text: "Rotors hot, twin rotary cannons armed. He won't make it to Escobar Airport."
+      }
+    ];
+
+    this.cues = [
+      { time: 0.2, fired: false, action: () => this.game.audio.play('radioComms', 0.9) },
+      { time: 3.15, fired: false, action: () => this.game.audio.play('carChirp', 0.9) },
+      { time: 6.35, fired: false, action: () => this.game.audio.play('missionStart', 0.85) }
+    ];
+
+    const hudEl = document.getElementById('hud-overlay');
+    if (hudEl) hudEl.style.opacity = '0';
+    this.overlayEl.classList.remove('cutscene-hidden');
+
+    this.totalDuration = 8.8;
+    this.elapsed = 0;
+    this.isPlaying = true;
+
+    this.onCompleteCallback = () => {
+      this.cleanupTempObjects();
+      if (targetCar && origTargetPos) {
+        targetCar.position.copy(origTargetPos);
+        targetCar.mesh.position.copy(origTargetPos);
+      }
+      for (let i = 0; i < escorts.length; i++) {
+        const e = escorts[i];
+        if (e && origEscortPos[i]) {
+          e.position.copy(origEscortPos[i]);
+          e.mesh.position.copy(origEscortPos[i]);
+        }
+      }
+      this.camera.fov = 65;
+      this.camera.updateProjectionMatrix();
+      if (heli && cameraController) {
+        cameraController.setMode('AIRCRAFT', heli.rotationY);
+        cameraController.update(0.016, heli.position, heli.rotationY, heli.speed, heli.spec?.cameraDist || 15.0);
+        speedometer.show(heli);
+      }
+      if (hudEl) hudEl.style.opacity = '1';
+      this.overlayEl.classList.add('cutscene-hidden');
+      if (onComplete) onComplete();
+    };
+
+    this.update(0);
+  }
+
+  /**
+   * Isla Perdida Discovery Cutscene:
+   * 6-shot recon briefing triggered on first approach (< 420m) that reveals
+   * the uncharted cartel island, smuggling airstrip & patrols, hilltop HQ,
+   * Don Carlos "El Patron" Mendoza in his 3F command office, the $25K vault,
+   * and the rooftop Maverick extraction chopper — preserving the player's
+   * exact live vehicle/aircraft/foot state on completion.
+   */
+  playIslaPerdidaIntro(onComplete = null) {
+    this.cleanupTempObjects();
+
+    const { player, cameraController, hud, speedometer, cartelSystem, cartelIsland } = this.game;
+    hud.hideActionPrompt();
+    speedometer.hide();
+    this.game.audio?.updateEngine?.(0, 0, false);
+    this.game.audio?.updateTires?.(0);
+
+    // Snapshot player's live craft or on-foot state without ejecting or moving them
+    const inVehicle = !!(player.inVehicle && player.currentVehicle);
+    const activeTarget = inVehicle ? player.currentVehicle : player;
+    const isAircraft = !!(inVehicle && activeTarget.isAircraft);
+    const tx = activeTarget.position.x;
+    const ty = activeTarget.position.y;
+    const tz = activeTarget.position.z;
+    const yaw = activeTarget.rotationY || 0;
+    const sinY = Math.sin(yaw);
+    const cosY = Math.cos(yaw);
+
+    let shot6CamStart;
+    let shot6CamEnd;
+    let shot6Look;
+
+    if (isAircraft) {
+      const dist = activeTarget.spec?.cameraDist || 15.0;
+      shot6CamStart = new THREE.Vector3(tx - sinY * 10 + cosY * 14, ty + 5.5, tz - cosY * 10 - sinY * 14);
+      shot6CamEnd = new THREE.Vector3(tx + sinY * dist, ty + 4.8, tz + cosY * dist);
+      shot6Look = new THREE.Vector3(tx, ty + 1.2, tz);
+    } else if (inVehicle) {
+      shot6CamStart = new THREE.Vector3(tx - sinY * 5 + cosY * 6.5, ty + 2.4, tz - cosY * 5 - sinY * 6.5);
+      shot6CamEnd = new THREE.Vector3(tx + sinY * 6.8, ty + 2.6, tz + cosY * 6.8);
+      shot6Look = new THREE.Vector3(tx, ty + 1.1, tz);
+    } else {
+      shot6CamStart = new THREE.Vector3(tx - sinY * 2.5 + cosY * 3.8, ty + 1.85, tz - cosY * 2.5 - sinY * 3.8);
+      shot6CamEnd = new THREE.Vector3(
+        tx + sinY * 4.2 + cosY * 0.35,
+        ty + 1.55 + Math.sin(0.22) * 4.2,
+        tz + cosY * 4.2 - sinY * 0.35
+      );
+      shot6Look = new THREE.Vector3(tx + cosY * 0.35, ty + 1.55, tz - sinY * 0.35);
+    }
+
+    const animateIslandLife = (dt, spinMaverick = false, spinPlayerCraft = false) => {
+      const npcs = cartelSystem?.npcs || [];
+      for (let i = 0; i < npcs.length; i++) {
+        const p = npcs[i];
+        if (!p || !p.rig || p.state === 'DEAD' || p.state === 'RAGDOLL') continue;
+        if (p.cartelRole === 'escort') {
+          animateHumanoid(p.rig, dt, {
+            sassyIdle: true,
+            moving: false,
+            lookYaw: Math.sin(this.elapsed * 1.4 + p.homePos.x) * 0.25
+          });
+        } else {
+          animateHumanoid(p.rig, dt, {
+            moving: false,
+            sprinting: false,
+            aiming: false,
+            lookYaw: Math.sin(this.elapsed * 1.1 + p.homePos.z) * 0.3
+          });
+        }
+      }
+
+      if (cartelSystem?.vaultBeacon && cartelSystem.vaultBeacon.visible) {
+        cartelSystem.vaultBeacon.rotation.y += dt * 1.8;
+      }
+
+      if (spinMaverick && cartelIsland?.islandAircrafts) {
+        for (const ac of cartelIsland.islandAircrafts) {
+          if (ac?.model?.mainRotor) {
+            ac.rotorAngle = (ac.rotorAngle || 0) + 6.5 * dt;
+            ac.model.mainRotor.rotation.y = ac.rotorAngle;
+            if (ac.model.tailRotor) {
+              ac.model.tailRotor.rotation.x = ac.rotorAngle * 1.85;
+            }
+          }
+        }
+      }
+
+      if (spinPlayerCraft && isAircraft && activeTarget?.model) {
+        if (activeTarget.model.mainRotor) {
+          activeTarget.rotorAngle = (activeTarget.rotorAngle || 0) + 12.0 * dt;
+          activeTarget.model.mainRotor.rotation.y = activeTarget.rotorAngle;
+          if (activeTarget.model.tailRotor) {
+            activeTarget.model.tailRotor.rotation.x = activeTarget.rotorAngle * 1.85;
+          }
+        } else if (activeTarget.model.propeller) {
+          activeTarget.model.propeller.rotation.z += 22.0 * dt;
+        } else if (activeTarget.model.props) {
+          for (const pr of activeTarget.model.props) {
+            pr.rotation.z += 22.0 * dt;
+          }
+        }
+      }
+    };
+
+    const cx = CARTEL_ISLAND.cx;
+    const cz = CARTEL_ISLAND.cz;
+
+    this.shots = [
+      // Shot 1 (0.0s - 4.2s): High aerial reveal descending onto Isla Perdida
+      {
+        start: 0.0,
+        end: 4.2,
+        camStart: new THREE.Vector3(cx - 55, 62, cz - 245),
+        camEnd: new THREE.Vector3(cx - 115, 36, cz - 140),
+        lookStart: new THREE.Vector3(cx, 12, cz),
+        lookEnd: new THREE.Vector3(cx - 60, 10, cz - 10),
+        fovStart: 56,
+        fovEnd: 52,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => animateIslandLife(dt, false, false)
+      },
+      // Shot 2 (4.2s - 8.2s): Smuggling airstrip, hangar, jungle Jeep & watchtower perimeter
+      {
+        start: 4.2,
+        end: 8.2,
+        camStart: new THREE.Vector3(cx - 112, 14.5, cz - 58),
+        camEnd: new THREE.Vector3(cx - 122, 7.2, cz + 28),
+        lookStart: new THREE.Vector3(cx - 148, 4.5, cz - 10),
+        lookEnd: new THREE.Vector3(cx - 146, 3.8, cz + 14),
+        fovStart: 50,
+        fovEnd: 46,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => animateIslandLife(dt, false, false)
+      },
+      // Shot 3 (8.2s - 12.2s): Hilltop Cartel HQ (El Palacio Perdido), courtyard & terraces
+      {
+        start: 8.2,
+        end: 12.2,
+        camStart: new THREE.Vector3(cx - 16, 13.5, cz - 46),
+        camEnd: new THREE.Vector3(cx + 12, 20.5, cz - 26),
+        lookStart: new THREE.Vector3(cx + 2, 11.5, cz - 14),
+        lookEnd: new THREE.Vector3(cx - 2, 17.5, cz - 12),
+        fovStart: 50,
+        fovEnd: 46,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => animateIslandLife(dt, false, false)
+      },
+      // Shot 4 (12.2s - 16.8s): 3F Boss Office — Don Carlos "El Patron" Mendoza, bodyguards & vault
+      {
+        start: 12.2,
+        end: 16.8,
+        camStart: new THREE.Vector3(cx + 5.2, 20.1, cz - 0.8),
+        camEnd: new THREE.Vector3(cx - 4.2, 19.9, cz + 1.8),
+        lookStart: new THREE.Vector3(cx + 0.4, 19.65, cz + 7.2),
+        lookEnd: new THREE.Vector3(cx - 2.6, 19.55, cz + 7.6),
+        fovStart: 44,
+        fovEnd: 46,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => animateIslandLife(dt, false, false)
+      },
+      // Shot 5 (16.8s - 20.4s): Rooftop H Helipad & Buckingham Maverick extraction chopper
+      {
+        start: 16.8,
+        end: 20.4,
+        camStart: new THREE.Vector3(cx + 12.5, 25.4, cz - 10.5),
+        camEnd: new THREE.Vector3(cx - 13.5, 26.8, cz - 8.5),
+        lookStart: new THREE.Vector3(cx - 2.0, 24.0, cz + 1.0),
+        lookEnd: new THREE.Vector3(cx - 2.0, 24.3, cz + 1.0),
+        fovStart: 48,
+        fovEnd: 52,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => animateIslandLife(dt, true, false)
+      },
+      // Shot 6 (20.4s - 22.4s): Smooth hand-off back to player's live craft or character
+      {
+        start: 20.4,
+        end: 22.4,
+        camStart: shot6CamStart,
+        camEnd: shot6CamEnd,
+        lookStart: shot6Look,
+        lookEnd: shot6Look,
+        fovStart: 54,
+        fovEnd: 65,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => animateIslandLife(dt, false, true)
+      }
+    ];
+
+    this.titleWindows = [
+      {
+        start: 0.4,
+        end: 3.9,
+        main: 'ISLA PERDIDA',
+        sub: 'UNCHARTED CARTEL STRONGHOLD — SOUTH-WEST OCEAN',
+        badge: 'RECON BRIEFING'
+      },
+      {
+        start: 12.5,
+        end: 16.3,
+        main: 'DON CARLOS "EL PATRON" MENDOZA',
+        sub: 'CARTEL KINGPIN — 3F COMMAND OFFICE & $25,000 VAULT',
+        badge: 'HIGH-VALUE TARGET'
+      }
+    ];
+
+    this.subtitles = [
+      {
+        start: 0.3,
+        end: 4.1,
+        speaker: 'LAMAR DAVIS (SAT-PHONE)',
+        color: '#2ecc71',
+        text: "Wait up—you're closing in on Isla Perdida. Off every Vice City map, straight cartel fortress."
+      },
+      {
+        start: 4.3,
+        end: 8.1,
+        speaker: 'LAMAR DAVIS (SAT-PHONE)',
+        color: '#2ecc71',
+        text: "Smugglers run drops out of that jungle airstrip & NE dock—watchtower snipers and 4x4 Jeep patrols cover every trail."
+      },
+      {
+        start: 8.3,
+        end: 12.1,
+        speaker: 'LAMAR DAVIS (SAT-PHONE)',
+        color: '#2ecc71',
+        text: "Inside El Palacio Perdido it's three floors deep: narcotics cutting labs below, neon VIP suites above."
+      },
+      {
+        start: 12.3,
+        end: 16.7,
+        speaker: 'LAMAR DAVIS (SAT-PHONE)',
+        color: '#2ecc71',
+        text: 'Top floor belongs to Don Carlos "El Patron" Mendoza. Drop him and his bodyguards to crack the $25,000 steel vault.'
+      },
+      {
+        start: 16.9,
+        end: 20.3,
+        speaker: 'LAMAR DAVIS (SAT-PHONE)',
+        color: '#2ecc71',
+        text: 'Once the safe is empty, sprint up to the rooftop helipad and boost his Maverick out of there!'
+      },
+      {
+        start: 20.4,
+        end: 22.3,
+        speaker: 'YOU',
+        color: '#f1c40f',
+        text: 'A whole cartel island to ourselves... Time to pay El Patron a visit.'
+      }
+    ];
+
+    this.cues = [
+      { time: 0.25, fired: false, action: () => this.game.audio?.play?.('radioComms', 0.9) },
+      { time: 12.3, fired: false, action: () => this.game.audio?.play?.('radioComms', 0.85) },
+      { time: 20.4, fired: false, action: () => this.game.audio?.play?.('missionStart', 0.85) }
+    ];
+
+    const hudEl = document.getElementById('hud-overlay');
+    if (hudEl) hudEl.style.opacity = '0';
+    this.overlayEl.classList.remove('cutscene-hidden');
+
+    this.totalDuration = 22.4;
+    this.elapsed = 0;
+    this.isPlaying = true;
+
+    this.onCompleteCallback = () => {
+      this.cleanupTempObjects();
+
+      this.camera.fov = 65;
+      this.camera.updateProjectionMatrix();
+
+      if (cameraController) {
+        if (inVehicle) {
+          cameraController.setMode(isAircraft ? 'AIRCRAFT' : 'VEHICLE', activeTarget.rotationY);
+          cameraController.update(
+            0.016,
+            activeTarget.position,
+            activeTarget.rotationY,
+            activeTarget.speed || 0,
+            activeTarget.spec?.cameraDist || 0
+          );
+          speedometer.show(activeTarget.modelName);
+        } else {
+          cameraController.setMode('FOOT', player.rotationY);
+          cameraController.pitch = 0.22;
+          cameraController.pivot.set(player.position.x, player.position.y + 1.55, player.position.z);
+          cameraController.update(0.016, player.position, player.rotationY, 0);
+        }
+      }
+
+      if (hudEl) hudEl.style.opacity = '1';
+      this.overlayEl.classList.add('cutscene-hidden');
+
+      hud?.showToast?.(
+        'ISLA PERDIDA DISCOVERED — ELIMINATE EL PATRON & RAID THE 3F VAULT ($25,000)',
+        5000
+      );
+
+      if (onComplete) onComplete();
+    };
+
+    this.update(0);
+  }
+
+  /**
+   * Malibu Nightclub Romance & Kiss Reel (~24s).
+   * Stages the player walking up outside The Malibu Club at night,
+   * chatting with a club regular, asking for a kiss, and executing
+   * the paired 0.46m kiss choreography with floating hearts.
+   */
+  playMalibuRomanceReel(onComplete = null, options = {}) {
+    this.cleanupTempObjects();
+    this.hideOverlay = !!options.hideOverlay;
+    this.setTitleCard(
+      'MALIBU NIGHTCLUB',
+      'VICE CITY — AFTER HOURS',
+      'ROMANCE REEL'
+    );
+
+    const { player, police, hud, speedometer, skyAndLighting, romance, audio } = this.game;
+    if (player.inVehicle && player.currentVehicle) {
+      player.exitVehicle();
+    }
+    if (police) police.clearPolice();
+    speedometer?.hide?.();
+    hud?.hideActionPrompt?.();
+
+    if (skyAndLighting) {
+      skyAndLighting.timeOfDay = 22.5; // Neon night lighting
+    }
+
+    const groundY = CURB_H;
+    const girlX = 131.5;
+    const girlZ = -13.0;
+    const startPlayerX = 124.2;
+    const chatPlayerX = 130.15;
+    const kissPlayerX = 131.04; // 0.46m separation from girlX (131.5)
+    const midX = (kissPlayerX + girlX) * 0.5;
+
+    // Hide any ambient pedestrians (e.g. Malibu Club regulars at 131.5, -13.0) near the stage
+    const hiddenPeds = [];
+    const pedList = this.game.pedestrians?.pedestrians;
+    if (Array.isArray(pedList)) {
+      for (const ped of pedList) {
+        if (!ped?.mesh || !ped?.position) continue;
+        const d = Math.hypot(ped.position.x - girlX, ped.position.z - girlZ);
+        if (d < 7.0 && ped.mesh.visible) {
+          hiddenPeds.push(ped);
+          ped.mesh.visible = false;
+        }
+      }
+    }
+
+    // Hide player weapon during romance reel
+    const weaponSocket = player.rig?.weaponSocket;
+    const prevWeaponVisible = weaponSocket ? weaponSocket.visible : true;
+    if (weaponSocket) weaponSocket.visible = false;
+
+    const girlRig = createHumanoid({
+      gender: 'female',
+      seed: 42,
+      outfit: 'dress'
+    });
+    girlRig.root.position.set(girlX, groundY, girlZ);
+    girlRig.root.rotation.y = Math.PI / 2; // Facing -X toward approaching player
+    this.scene.add(girlRig.root);
+    this.tempObjects.push(girlRig.root);
+
+    // Neon club entrance fill lights so both characters & faces read clearly on mobile
+    const neonFill = new THREE.PointLight(0xff80d5, 14, 22, 1.5);
+    neonFill.position.set(130.8, groundY + 3.2, -14.8);
+    this.scene.add(neonFill);
+    this.tempObjects.push(neonFill);
+
+    const warmKey = new THREE.PointLight(0xfff0e0, 8, 16, 1.5);
+    warmKey.position.set(128.5, groundY + 2.4, -15.2);
+    this.scene.add(warmKey);
+    this.tempObjects.push(warmKey);
+
+    player.position.set(startPlayerX, groundY, girlZ);
+    player.velocity.set(0, 0, 0);
+    player.rotationY = -Math.PI / 2; // Facing +X toward girl & Malibu Club
+    player.mesh.visible = true;
+    player.mesh.position.copy(player.position);
+    player.mesh.rotation.set(0, player.rotationY, 0);
+
+    let heartTimer = 0;
+    let kissSfxPlayed = false;
+
+    this.shots = [
+      {
+        // Shot 1 (0 - 4.5s): Wide neon Malibu Club + player walking up
+        start: 0,
+        end: 4.5,
+        camStart: new THREE.Vector3(119.5, groundY + 3.0, -20.5),
+        camEnd: new THREE.Vector3(124.8, groundY + 2.0, -16.2),
+        lookStart: new THREE.Vector3(133.0, groundY + 3.8, -22.0),
+        lookEnd: new THREE.Vector3(130.6, groundY + 1.35, -13.0),
+        fovStart: 56,
+        fovEnd: 50,
+        ease: easeInOutCubic,
+        onUpdate: (t, dt) => {
+          const px = lerp(startPlayerX, chatPlayerX, t);
+          player.position.set(px, groundY, girlZ);
+          player.mesh.position.copy(player.position);
+          animateHumanoid(player.rig, dt, { moving: true, sprinting: false });
+          animateHumanoid(girlRig, dt, { moving: false });
+        }
+      },
+      {
+        // Shot 2 (4.5 - 11.0s): Chatting outside the club
+        start: 4.5,
+        end: 11.0,
+        camStart: new THREE.Vector3(128.4, groundY + 1.62, -15.4),
+        camEnd: new THREE.Vector3(129.6, groundY + 1.56, -14.7),
+        lookStart: new THREE.Vector3(130.9, groundY + 1.42, -13.0),
+        lookEnd: new THREE.Vector3(131.0, groundY + 1.44, -13.0),
+        fovStart: 48,
+        fovEnd: 44,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => {
+          player.position.set(chatPlayerX, groundY, girlZ);
+          player.mesh.position.copy(player.position);
+          animateHumanoid(player.rig, dt, { moving: false });
+          animateHumanoid(girlRig, dt, { moving: false });
+        }
+      },
+      {
+        // Shot 3 (11.0 - 16.0s): Flirting & asking for a kiss, stepping closer
+        start: 11.0,
+        end: 16.0,
+        camStart: new THREE.Vector3(129.8, groundY + 1.55, -14.6),
+        camEnd: new THREE.Vector3(130.6, groundY + 1.52, -14.3),
+        lookStart: new THREE.Vector3(131.1, groundY + 1.45, -13.0),
+        lookEnd: new THREE.Vector3(midX, groundY + 1.48, -13.0),
+        fovStart: 44,
+        fovEnd: 40,
+        ease: easeInOutCubic,
+        onUpdate: (t, dt) => {
+          const stepT = clamp((t - 0.55) / 0.45, 0, 1);
+          const px = lerp(chatPlayerX, kissPlayerX, easeInOutCubic(stepT));
+          player.position.set(px, groundY, girlZ);
+          player.mesh.position.copy(player.position);
+          animateHumanoid(player.rig, dt, { moving: stepT > 0 && stepT < 1 });
+          animateHumanoid(girlRig, dt, { moving: false });
+        }
+      },
+      {
+        // Shot 4 (16.0 - 24.0s): Paired 0.46m kiss choreography + orbiting camera + hearts
+        start: 16.0,
+        end: 24.0,
+        camStart: new THREE.Vector3(midX - 1.4, groundY + 1.55, -14.6),
+        camEnd: new THREE.Vector3(midX + 1.4, groundY + 1.62, -14.6),
+        lookStart: new THREE.Vector3(midX, groundY + 1.48, -13.0),
+        lookEnd: new THREE.Vector3(midX, groundY + 1.52, -13.0),
+        fovStart: 40,
+        fovEnd: 44,
+        ease: easeInOutCubic,
+        onUpdate: (t, dt) => {
+          player.position.set(kissPlayerX, groundY, girlZ);
+          player.mesh.position.copy(player.position);
+          girlRig.root.position.set(girlX, groundY, girlZ);
+
+          const kissProgress = clamp(t, 0, 1);
+          animateHumanoid(player.rig, dt, { kissing: true, kissRole: 'initiator', kissProgress });
+          animateHumanoid(girlRig, dt, { kissing: true, kissRole: 'receiver', kissProgress });
+
+          // Orbit smoothly around the couple
+          const orbitAngle = lerp(-0.85, 0.85, easeInOutCubic(t));
+          const orbitRadius = 2.05;
+          this.shots[3].camStart.set(midX + Math.sin(orbitAngle) * orbitRadius, groundY + 1.54, girlZ - Math.cos(orbitAngle) * orbitRadius);
+          this.shots[3].camEnd.copy(this.shots[3].camStart);
+
+          if (!kissSfxPlayed && kissProgress >= 0.25) {
+            kissSfxPlayed = true;
+            audio?.playKissSound?.();
+          }
+          if (kissProgress >= 0.2 && kissProgress <= 0.85 && romance) {
+            heartTimer -= dt;
+            if (heartTimer <= 0) {
+              heartTimer = 0.2;
+              romance._midPos.set(midX, groundY, girlZ);
+              romance.spawnHeartParticle();
+            }
+          }
+        }
+      }
+    ];
+
+    this.cues = [
+      {
+        time: 4.7,
+        fired: false,
+        action: () => romance?.showDialogue?.('Maya', 'Hey handsome~ Buying me a drink, or just staring?', true, 3200)
+      },
+      {
+        time: 8.1,
+        fired: false,
+        action: () => romance?.showDialogue?.('You', 'You look amazing under these neon lights~', false, 2900)
+      },
+      {
+        time: 11.4,
+        fired: false,
+        action: () => romance?.showDialogue?.('You', 'Can I get a quick kiss? ;)', false, 2200)
+      },
+      {
+        time: 13.8,
+        fired: false,
+        action: () => romance?.showDialogue?.('Maya', 'Mmm... come right here, handsome~', true, 2600)
+      },
+      {
+        time: 16.5,
+        fired: false,
+        action: () => romance?.hideDialogue?.()
+      }
+    ];
+
+    this.subtitles = options.hideOverlay ? [] : [
+      { start: 4.7, end: 8.0, speaker: 'MAYA', color: '#ff66cc', text: 'Hey handsome~ Buying me a drink, or just staring?' },
+      { start: 8.1, end: 11.2, speaker: 'YOU', color: '#00e5ff', text: 'You look amazing under these neon lights~' },
+      { start: 11.4, end: 13.7, speaker: 'YOU', color: '#00e5ff', text: 'Can I get a quick kiss?' },
+      { start: 13.8, end: 16.4, speaker: 'MAYA', color: '#ff66cc', text: 'Mmm... come right here, handsome~' }
+    ];
+
+    this._startSequence(24.0, kissPlayerX, groundY, girlZ, -Math.PI / 2, () => {
+      romance?.hideDialogue?.();
+      for (const ped of hiddenPeds) {
+        if (ped?.mesh) ped.mesh.visible = true;
+      }
+      if (weaponSocket) weaponSocket.visible = prevWeaponVisible;
+      if (onComplete) onComplete();
+    });
+  }
+
+  /**
+   * Secret Cartel Island ("Isla Perdida") Raid Reel (26.0s):
+   * 6-shot showcase of the uncharted island, smuggling airstrip + Dodo + 4x4 Jeep,
+   * 3-story El Palacio Perdido HQ, El Patron & bodyguards in the 3F command office,
+   * the $25,000 3F steel vault, and the rooftop Buckingham Maverick escape chopper.
+   */
+  playCartelIslandReel(onComplete = null, options = {}) {
+    this.cleanupTempObjects();
+    this.hideOverlay = !!options.hideOverlay;
+    this.setTitleCard(
+      'ISLA PERDIDA',
+      'UNCHARTED CARTEL STRONGHOLD',
+      'CARTEL RAID REEL'
+    );
+
+    const { player, police, hud, speedometer, skyAndLighting, cartelSystem, cartelIsland } = this.game;
+    if (player.inVehicle && player.currentVehicle) {
+      player.exitVehicle();
+    }
+    if (police) police.clearPolice();
+    speedometer?.hide?.();
+    hud?.hideActionPrompt?.();
+
+    const prevPlayerVisible = player.mesh.visible;
+    player.mesh.visible = false;
+
+    if (skyAndLighting) {
+      skyAndLighting.timeOfDay = 16.4;
+    }
+
+    const cx = CARTEL_ISLAND.cx;
+    const cz = CARTEL_ISLAND.cz;
+
+    // Face El Patron and his 3F bodyguards toward -Z (toward the camera) and center them for 9:16 framing
+    const savedBossStates = [];
+    if (Array.isArray(cartelSystem?.npcs)) {
+      let guardIdx = 0;
+      for (const npc of cartelSystem.npcs) {
+        if (npc && (npc.cartelRole === 'boss' || npc.cartelRole === 'bodyguard')) {
+          savedBossStates.push({
+            npc,
+            rotationY: npc.rotationY,
+            meshRotY: npc.mesh?.rotation?.y ?? 0,
+            pos: npc.position.clone()
+          });
+          npc.rotationY = 0;
+          if (npc.mesh) npc.mesh.rotation.y = 0;
+          if (npc.cartelRole === 'boss') {
+            npc.position.set(cx, 18.15, cz + 3.6);
+          } else {
+            const gx = guardIdx === 0 ? cx - 2.15 : cx + 2.15;
+            npc.position.set(gx, 18.15, cz + 4.3);
+            guardIdx++;
+          }
+          if (npc.mesh) npc.mesh.position.copy(npc.position);
+        }
+      }
+    }
+
+    // Interior mobile-readability key lights
+    const officeKeyLight = new THREE.PointLight(0xffe8c2, 24, 22, 1.4);
+    officeKeyLight.position.set(cx, 21.4, cz + 3.5);
+    this.scene.add(officeKeyLight);
+    this.tempObjects.push(officeKeyLight);
+
+    const vaultKeyLight = new THREE.PointLight(0xfff2cc, 22, 16, 1.4);
+    vaultKeyLight.position.set(cx - 10.0, 21.2, cz + 9.0);
+    this.scene.add(vaultKeyLight);
+    this.tempObjects.push(vaultKeyLight);
+
+    const animateIslandLife = (dt, spinMaverick = false) => {
+      if (skyAndLighting) {
+        skyAndLighting.timeOfDay = 16.4;
+      }
+
+      const npcs = cartelSystem?.npcs || [];
+      for (let i = 0; i < npcs.length; i++) {
+        const p = npcs[i];
+        if (!p || !p.rig || p.state === 'DEAD' || p.state === 'RAGDOLL') continue;
+        animateHumanoid(p.rig, dt, {
+          sassyIdle: p.cartelRole === 'escort',
+          moving: false,
+          lookYaw: Math.sin(this.elapsed * 1.2 + p.homePos.x) * 0.22
+        });
+      }
+
+      if (cartelSystem?.vaultBeacon) {
+        cartelSystem.vaultBeacon.visible = true;
+        cartelSystem.vaultBeacon.rotation.y = this.elapsed * 2.4;
+        cartelSystem.vaultBeacon.position.y =
+          (cartelSystem._vaultBeaconBaseY ?? 19.5) + Math.sin(this.elapsed * 3.5) * 0.12;
+        if (cartelSystem.vaultBeacon.material) {
+          cartelSystem.vaultBeacon.material.color.setHex(0xfacc15);
+          cartelSystem.vaultBeacon.material.emissive.setHex(0xca8a04);
+        }
+      }
+
+      if (spinMaverick && cartelIsland?.islandAircrafts) {
+        for (const ac of cartelIsland.islandAircrafts) {
+          if (ac?.model?.mainRotor) {
+            ac.rotorAngle = (ac.rotorAngle || 0) + 12.0 * dt;
+            ac.model.mainRotor.rotation.y = ac.rotorAngle;
+            if (ac.model.tailRotor) {
+              ac.model.tailRotor.rotation.x = ac.rotorAngle * 1.85;
+            }
+          }
+        }
+      }
+    };
+
+    this.shots = [
+      // Shot 1 (0.0s - 4.4s): Aerial Tropical Island Reveal
+      {
+        start: 0.0,
+        end: 4.4,
+        camStart: new THREE.Vector3(cx - 50, 56, cz - 230),
+        camEnd: new THREE.Vector3(cx - 95, 30, cz - 130),
+        lookStart: new THREE.Vector3(cx - 10, 12, cz),
+        lookEnd: new THREE.Vector3(cx - 45, 11, cz - 10),
+        fovStart: 56,
+        fovEnd: 50,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => animateIslandLife(dt, false)
+      },
+      // Shot 2 (4.4s - 8.8s): Smuggling Airstrip, Dodo Seaplane & Custom Blender 4x4 Jeep
+      {
+        start: 4.4,
+        end: 8.8,
+        camStart: new THREE.Vector3(cx - 122, 8.0, cz - 26),
+        camEnd: new THREE.Vector3(cx - 128, 3.8, cz + 26),
+        lookStart: new THREE.Vector3(cx - 145, 3.0, cz - 12),
+        lookEnd: new THREE.Vector3(cx - 144, 2.7, cz + 18),
+        fovStart: 50,
+        fovEnd: 44,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => animateIslandLife(dt, false)
+      },
+      // Shot 3 (8.8s - 13.4s): Hilltop 3-Story El Palacio Perdido HQ & Guarded Courtyard
+      {
+        start: 8.8,
+        end: 13.4,
+        camStart: new THREE.Vector3(cx - 18, 13.5, cz - 48),
+        camEnd: new THREE.Vector3(cx + 16, 19.5, cz - 30),
+        lookStart: new THREE.Vector3(cx + 2, 12.5, cz - 16),
+        lookEnd: new THREE.Vector3(cx, 16.0, cz - 6),
+        fovStart: 50,
+        fovEnd: 45,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => animateIslandLife(dt, false)
+      },
+      // Shot 4 (13.4s - 17.8s): 3F Command Office: El Patron & Armed Bodyguards
+      {
+        start: 13.4,
+        end: 17.8,
+        camStart: new THREE.Vector3(cx + 2.8, 19.8, cz - 1.2),
+        camEnd: new THREE.Vector3(cx - 2.4, 19.65, cz - 0.5),
+        lookStart: new THREE.Vector3(cx, 19.15, cz + 3.8),
+        lookEnd: new THREE.Vector3(cx, 19.2, cz + 3.8),
+        fovStart: 46,
+        fovEnd: 42,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => animateIslandLife(dt, false)
+      },
+      // Shot 5 (17.8s - 21.6s): 3F Steel Vault Room ($25,000 Loot & Gold Beacon)
+      {
+        start: 17.8,
+        end: 21.6,
+        camStart: new THREE.Vector3(cx - 5.6, 19.95, cz + 8.8),
+        camEnd: new THREE.Vector3(cx - 8.7, 19.75, cz + 9.0),
+        lookStart: new THREE.Vector3(cx - 11.4, 19.35, cz + 9.2),
+        lookEnd: new THREE.Vector3(cx - 11.8, 19.3, cz + 9.2),
+        fovStart: 46,
+        fovEnd: 42,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => animateIslandLife(dt, false)
+      },
+      // Shot 6 (21.6s - 26.0s): Rooftop H Helipad & Custom Blender Buckingham Maverick
+      {
+        start: 21.6,
+        end: 26.0,
+        camStart: new THREE.Vector3(cx + 8.5, 25.2, cz - 9.5),
+        camEnd: new THREE.Vector3(cx - 12.5, 27.0, cz - 7.5),
+        lookStart: new THREE.Vector3(cx - 2.0, 24.2, cz + 1.0),
+        lookEnd: new THREE.Vector3(cx - 2.0, 24.4, cz + 1.0),
+        fovStart: 48,
+        fovEnd: 54,
+        ease: easeInOutCubic,
+        onUpdate: (_t, dt) => animateIslandLife(dt, true)
+      }
+    ];
+
+    this.cues = [];
+    this.subtitles = [];
+
+    this._startSequence(26.0, cx, 9.2, cz - 36, 0, () => {
+      player.mesh.visible = prevPlayerVisible;
+      for (const saved of savedBossStates) {
+        if (saved.npc) {
+          saved.npc.rotationY = saved.rotationY;
+          saved.npc.position.copy(saved.pos);
+          if (saved.npc.mesh) {
+            saved.npc.mesh.rotation.y = saved.meshRotY;
+            saved.npc.mesh.position.copy(saved.pos);
+          }
+        }
+      }
+      if (onComplete) onComplete();
+    });
+  }
+
   _startSequence(duration, finalPlayerX, groundY, finalPlayerZ, finalPlayerYaw, onComplete) {
     const { player, cameraController } = this.game;
     this.totalDuration = duration;
     this.elapsed = 0;
     this.isPlaying = true;
 
-    this.overlayEl.classList.remove('cutscene-hidden');
+    if (!this.hideOverlay) {
+      this.overlayEl.classList.remove('cutscene-hidden');
+    } else {
+      this.overlayEl.classList.add('cutscene-hidden');
+    }
     const hudEl = document.getElementById('hud-overlay');
     if (hudEl) hudEl.style.opacity = '0';
 
@@ -1086,10 +2430,20 @@ export class CutsceneDirector {
       }
     }
 
-    // Title card visibility (shown during Shot 1: 0.4s -> 3.3s)
+    // Title card visibility (supports custom multi-window title cards or default Shot 1 window)
     if (this.titleCardEl) {
-      const showTitle = this.elapsed >= 0.35 && this.elapsed <= 3.35;
-      this.titleCardEl.classList.toggle('visible', showTitle);
+      if (this.titleWindows && this.titleWindows.length > 0) {
+        const activeTitle = this.titleWindows.find((w) => this.elapsed >= w.start && this.elapsed <= w.end);
+        if (activeTitle) {
+          this.setTitleCard(activeTitle.main, activeTitle.sub, activeTitle.badge || 'CINEMATIC');
+          this.titleCardEl.classList.add('visible');
+        } else {
+          this.titleCardEl.classList.remove('visible');
+        }
+      } else {
+        const showTitle = this.elapsed >= 0.35 && this.elapsed <= 3.35;
+        this.titleCardEl.classList.toggle('visible', showTitle);
+      }
     }
 
     // Subtitle update

@@ -18,8 +18,10 @@ export class InputManager {
 
   initEventListeners() {
     window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
-      if (!this.keys[e.code]) this.justPressed[e.code] = true;
+      if (!e.repeat) this.justPressed[e.code] = true;
       this.keys[e.code] = true;
     });
     window.addEventListener('keyup', (e) => {
@@ -27,11 +29,26 @@ export class InputManager {
     });
     window.addEventListener('blur', () => {
       this.keys = {};
+      this.justPressed = {};
       this.mouseButtons = {};
+      this.mouseJustPressed = {};
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.keys = {};
+        this.justPressed = {};
+        this.mouseButtons = {};
+        this.mouseJustPressed = {};
+      }
     });
 
     document.addEventListener('pointerlockchange', () => {
       this.isPointerLocked = document.pointerLockElement === this.canvas;
+      if (!this.isPointerLocked) {
+        this.keys = {};
+        this.mouseButtons = {};
+        this.mouseJustPressed = {};
+      }
     });
 
     window.addEventListener('mousemove', (e) => {

@@ -74,12 +74,16 @@ root (THREE.Group)
 2. Roads rest at $y = 0.0$; sidewalks and city blocks elevate to $y = 0.15$ (`CURB_H`).
 3. If the vertical distance from ground level to player feet is $\le 0.25m$ while falling or moving, the player steps up onto the curb without tripping or getting caught in seams.
 
-### Wall Collisions
-Horizontal sliding resolution uses the spatial hash system:
+### Wall & Character Collisions
+- **Static World Obstacles**: Horizontal sliding resolution against buildings, props, and walls uses the spatial hash system:
 ```javascript
 this.colliders.resolveCircle(this.position, this.radius, 1.8);
 ```
 Radius is $0.42m$, cylinder height is $1.8m$.
+- **Dynamic Character-to-Character Collisions**:
+  Resolved via `PedestrianSystem.resolveCharacterCollisions()`. When the player walks or sprints into pedestrians (radius $0.42m + 0.38m \approx 0.80m$), both characters are physically pushed apart along the contact normal with mass and sprint weighting. Shoving or sprinting into Hothead civilians enrages them into melee brawling (`BRAWL`), and moving into seated or sunbathing NPCs stops the player without displacing the seated actor.
+- **Dynamic Player-to-Vehicle Collisions**:
+  Resolved every frame via `Player.resolveVehicleCollisions(allCars, audio)` using a 2D oriented bounding box (OBB) test in each vehicle's local XZ frame (`halfW × halfL`) with vertical roof/altitude clearance. Prevents walking through parked or moving vehicles, enables smooth tangential sliding along doors/bumpers, applies knockback + knockdown when struck by fast-moving vehicles, and re-resolves static wall colliders so cars cannot push the player into buildings.
 
 ---
 
@@ -123,6 +127,7 @@ Radius is $0.42m$, cylinder height is $1.8m$.
 | **Curb Step-Up (0.25m)** | Smooth elevation change without collision snags | Implemented in [`Player.js#L210-L222`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/Player.js#L210-L222) | ✅ Implemented |
 | **Vitals & Hospital Respawn** | 100 HP, 100 Armor, 3s death delay, respawn at Pillbox | Implemented in [`Player.js#L92-L107`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/Player.js#L92-L107) | ✅ Implemented |
 | **Vehicle Enter / Exit Door Transition** | Eviction to left door position | Implemented in [`Player.js#L119-L140`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/Player.js#L119-L140) | ✅ Implemented |
+| **Body Shoulder Carry & Physical Throw** | `[E]` pick up dead NPC onto shoulder, `[G]` ragdoll toss, adjusted carry walk/sprint/jump speeds & GLB/V2 upper-body carry pose | Implemented in [`Player.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/Player.js), [`HumanoidModelGLB.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/HumanoidModelGLB.js), [`HumanoidModelV2.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/HumanoidModelV2.js) | ✅ Implemented |
 | **Swimming & Water Physics** | Water buoyancy when walking into ocean | Player continues walking under water | ❌ Not implemented |
 | **Mantle & Vaulting** | Climbing over low obstacles and walls | Only vertical jump is supported | ❌ Not implemented |
 | **Crouch / Stealth Stance** | Sneak movement reducing visibility | Stances limited to upright and ADS | ❌ Not implemented |

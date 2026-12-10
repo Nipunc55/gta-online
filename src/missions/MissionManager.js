@@ -1,13 +1,18 @@
 import * as THREE from 'three';
 import { CURB_H } from '../world/CityLayout.js';
+import { PAY_N_SPRAY, LAMAR_HOUSE } from '../world/SpecialBuildings.js';
 import { buildVehicleModel } from '../entities/VehicleModels.js';
 import { WaypointMarker } from './WaypointMarker.js';
 import {
   Mission1_FreshOut,
   Mission2_ArmedAndReady,
   Mission3_PaybackPursuit,
-  Mission4_StreetSprint
+  Mission4_StreetSprint,
+  Mission5_ViceBridgeRun,
+  Mission6_VIPExtraction,
+  Mission7_SkyhammerPursuit
 } from './StoryMissions.js';
+import { FlightSchoolMission } from './FlightSchoolMission.js';
 
 export class MissionManager {
   constructor(game) {
@@ -18,15 +23,23 @@ export class MissionManager {
       new Mission1_FreshOut(game),
       new Mission2_ArmedAndReady(game),
       new Mission3_PaybackPursuit(game),
-      new Mission4_StreetSprint(game)
+      new Mission4_StreetSprint(game),
+      new Mission5_ViceBridgeRun(game),
+      new Mission6_VIPExtraction(game),
+      new Mission7_SkyhammerPursuit(game),
+      new FlightSchoolMission(game)
     ];
 
     this.currentMissionIndex = 0;
+    this.pendingNextMissionIndex = null;
+    this.completedMissions = new Set();
     this.activeMission = null;
     this.nextChainTimeout = null;
     this.commsTimer = 0;
     this.bannerTimer = 0;
     this.compoundSpawned = false;
+    this.mallSpawned = false;
+    this.missionVehicles = [];
     this.payNSprayCooldown = 0;
 
     this.buildDOMElements();
@@ -119,18 +132,43 @@ export class MissionManager {
       }
     });
 
-    this.game.events.on('mission:completed', ({ title, reward }) => {
-      this.showStatusBanner('MISSION PASSED', title, `+$${reward.toLocaleString()} • RESPECT +`, true);
+    this.game.events.on('mission:completed', ({ id, title, reward }) => {
+      this.clearMissionVehicles();
+      if (id) {
+        this.completedMissions.add(id);
+      }
+      if (id === 'mission_1_fresh_out' && typeof this.game.setBridgeOpen === 'function') {
+        this.game.setBridgeOpen(true);
+        setTimeout(() => {
+          this.showComms(
+            'LAMAR DAVIS',
+            '#00e5ff',
+            'BREAKING NEWS: DOT just lifted the storm lockdown on the Ocean Bay Bridge! Vice Island is now open on the west highway!'
+          );
+        }, 2200);
+      }
+      const rewardLine = id === 'side_flight_school'
+        ? `+$${reward.toLocaleString()} • FLYING STAT: ${this.game.player.flyingStat}/100`
+        : `+$${reward.toLocaleString()} • RESPECT +`;
+      this.showStatusBanner('MISSION PASSED', title, rewardLine, true);
       this.syncObjectiveUI();
 
       // Automatically advance story arc to next mission after celebration
       if (this.nextChainTimeout) clearTimeout(this.nextChainTimeout);
       if (this.currentMissionIndex < 2) {
         const nextIdx = this.currentMissionIndex + 1;
+        this.pendingNextMissionIndex = nextIdx;
+        if (this.game.saveManager) {
+          this.game.saveManager.markMissionCompleted(id, nextIdx);
+        }
         this.nextChainTimeout = setTimeout(() => {
           this.startMission(nextIdx);
         }, 4400);
       } else if (this.currentMissionIndex === 2) {
+        this.pendingNextMissionIndex = 3;
+        if (this.game.saveManager) {
+          this.game.saveManager.markMissionCompleted(id, 3); // Street race
+        }
         // Story Chapter 1 Completed! Inform player about repeatable Street Race [M]
         this.nextChainTimeout = setTimeout(() => {
           this.showComms(
@@ -139,13 +177,78 @@ export class MissionManager {
             'Chapter 1 Complete! Press [M] anytime to launch the Neon Boulevard Street Race ($5,000) or replay missions!'
           );
         }, 4600);
+      } else if (id === 'mission_6_vip_extraction') {
+        const nextIdx = this.missions.findIndex((m) => m.id === 'mission_7_skyhammer_pursuit');
+        if (nextIdx >= 0) {
+          this.pendingNextMissionIndex = nextIdx;
+          if (this.game.saveManager) {
+            this.game.saveManager.markMissionCompleted(id, nextIdx);
+          }
+          this.nextChainTimeout = setTimeout(() => {
+            this.startMission(nextIdx);
+          }, 4600);
+        }
+      } else {
+        this.pendingNextMissionIndex = null;
+        if (this.game.saveManager) {
+          this.game.saveManager.markMissionCompleted(id, this.currentMissionIndex);
+        }
       }
     });
 
     this.game.events.on('mission:failed', ({ title, reason }) => {
+      this.clearMissionVehicles();
       this.showStatusBanner('MISSION FAILED', `${title} — ${reason}`, 'RETRYING SHORTLY OR PRESS [M]', false);
       this.syncObjectiveUI();
     });
+  }
+
+  clearMissionVehicles() {
+    for (const v of this.missionVehicles) {
+      if (this.game.player.inVehicle && this.game.player.currentVehicle === v) {
+        this.game.player.exitVehicle();
+        this.game.cameraController.setMode('FOOT', this.game.player.rotationY);
+        this.game.speedometer.hide();
+      }
+      if (v && v.mesh && v.mesh.parent) {
+        v.mesh.parent.remove(v.mesh);
+      }
+    }
+    this.missionVehicles = [];
+  }
+
+  /**
+   * Builds the Vice Galleria Shopping Mall VIP entrance in Block [3, 3] (-45, -76.5):
+   * Red VIP carpet, velvet bollards, and neon marquee canopy.
+   */
+  spawnMallEntranceEnvironment() {
+    if (this.mallSpawned) return;
+    this.mallSpawned = true;
+
+    const group = new THREE.Group();
+    const carpetMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c, roughness: 0.9 });
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x1a1c24, roughness: 0.4, metalness: 0.6 });
+    const neonMat = new THREE.MeshStandardMaterial({
+      color: 0xff1744,
+      emissive: 0xff1744,
+      emissiveIntensity: 1.4
+    });
+
+    const carpet = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.03, 7.5), carpetMat);
+    carpet.position.set(-45.0, CURB_H + 0.015, -76.5);
+    carpet.receiveShadow = true;
+    group.add(carpet);
+
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.45, 3.2), canopyMat);
+    canopy.position.set(-45.0, CURB_H + 3.6, -73.8);
+    canopy.castShadow = true;
+    group.add(canopy);
+
+    const neonTrim = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.14, 0.14), neonMat);
+    neonTrim.position.set(-45.0, CURB_H + 3.6, -75.42);
+    group.add(neonTrim);
+
+    this.game.scene.add(group);
   }
 
   /**
@@ -201,9 +304,98 @@ export class MissionManager {
     this.game.scene.add(group);
   }
 
+  /**
+   * Returns the mission index that should be persisted or resumed,
+   * advancing past any already-completed story missions (indices 0-2).
+   */
+  getSaveMissionIndex() {
+    if (typeof this.pendingNextMissionIndex === 'number') {
+      return this.pendingNextMissionIndex;
+    }
+    let idx = Math.max(0, this.currentMissionIndex || 0);
+    while (idx < 3 && this.missions[idx] && this.completedMissions.has(this.missions[idx].id)) {
+      idx++;
+    }
+    return idx;
+  }
+
+  syncSavedProgress(completedMissionIds = [], savedMissionIndex = 0) {
+    this.completedMissions = new Set(completedMissionIds);
+    this.pendingNextMissionIndex = null;
+    this.currentMissionIndex = Math.max(0, savedMissionIndex || 0);
+    this.currentMissionIndex = this.getSaveMissionIndex();
+    if (typeof this.game.setBridgeOpen === 'function') {
+      this.game.setBridgeOpen(this.completedMissions.has('mission_1_fresh_out'));
+    }
+  }
+
+  isMissionCompleted(id) {
+    return this.completedMissions.has(id);
+  }
+
+  getCompletedStoryCount() {
+    let count = 0;
+    if (this.completedMissions.has('mission_1_fresh_out')) count++;
+    if (this.completedMissions.has('mission_2_armed_ready')) count++;
+    if (this.completedMissions.has('mission_3_payback_pursuit')) count++;
+    return count;
+  }
+
+  resetProgress() {
+    this.completedMissions.clear();
+    this.currentMissionIndex = 0;
+    this.pendingNextMissionIndex = null;
+    this.stopAllMissions();
+    if (typeof this.game.setBridgeOpen === 'function') {
+      this.game.setBridgeOpen(false);
+    }
+  }
+
   startStoryFromBeginning() {
     if (this.game.gameMode === 'multiplayer') return;
     this.startMission(0);
+  }
+
+  resumeSavedStory() {
+    if (this.game.gameMode === 'multiplayer') return;
+
+    if (this.completedMissions.has('mission_1_fresh_out')) {
+      // Reposition player and vehicle outside Lamar's Safehouse (Block [7, 7])
+      const spawnX = LAMAR_HOUSE.drivewayX;
+      const spawnZ = LAMAR_HOUSE.drivewayZ + 1.5;
+      const py = this.game.layout.getGroundHeight(spawnX, spawnZ);
+      this.game.player.position.set(spawnX, py, spawnZ);
+      this.game.player.velocity.set(0, 0, 0);
+      this.game.player.rotationY = 0;
+      this.game.player.mesh.position.copy(this.game.player.position);
+      this.game.player.mesh.rotation.set(0, 0, 0);
+      this.game.player.mesh.visible = true;
+
+      const carX = LAMAR_HOUSE.drivewayX - 3.8;
+      const carZ = LAMAR_HOUSE.drivewayZ - 1.8;
+      const cy = this.game.layout.getGroundHeight(carX, carZ);
+      this.game.playerCar.position.set(carX, cy, carZ);
+      this.game.playerCar.velocity.set(0, 0);
+      this.game.playerCar.rotationY = 0;
+      this.game.playerCar.mesh.position.copy(this.game.playerCar.position);
+      this.game.playerCar.mesh.rotation.set(0, 0, 0);
+
+      this.game.cameraController.setMode('FOOT', 0);
+      this.game.camera.position.set(spawnX, py + 2.2, spawnZ + 4.2);
+      this.game.camera.lookAt(spawnX, py + 1.5, spawnZ - 10);
+
+      const targetIdx = this.getSaveMissionIndex() || 1;
+      this.startMission(targetIdx);
+
+      const title = this.activeMission ? this.activeMission.title : 'NEXT MISSION';
+      this.showComms(
+        'LAMAR DAVIS',
+        '#00ffff',
+        `Welcome back! Picked up right where you left off: ${title}. Let's get to work!`
+      );
+    } else {
+      this.startStoryFromBeginning();
+    }
   }
 
   stopAllMissions() {
@@ -226,6 +418,7 @@ export class MissionManager {
       clearTimeout(this.nextChainTimeout);
       this.nextChainTimeout = null;
     }
+    this.pendingNextMissionIndex = null;
     if (this.activeMission) {
       this.activeMission.cleanup();
     }
@@ -234,6 +427,14 @@ export class MissionManager {
     this.activeMission = this.missions[this.currentMissionIndex];
     this.activeMission.start();
     this.syncObjectiveUI();
+  }
+
+  startFlightSchool() {
+    if (this.game.gameMode === 'multiplayer') return;
+    const idx = this.missions.findIndex(m => m.id === 'side_flight_school');
+    if (idx >= 0) {
+      this.startMission(idx);
+    }
   }
 
   cycleMission() {
@@ -281,7 +482,7 @@ export class MissionManager {
     this.objMainEl.innerText = m.objectiveText;
     this.objSubEl.innerText = m.subText || '';
 
-    if (m.waypoint) {
+    if (m.waypoint && !m.waypoint.hideMarker) {
       const gy = this.game.layout.getGroundHeight(m.waypoint.x, m.waypoint.z);
       this.marker.show(
         m.waypoint.x,
@@ -305,8 +506,8 @@ export class MissionManager {
   updatePayNSpray(dt) {
     if (this.payNSprayCooldown > 0) this.payNSprayCooldown -= dt;
     const pPos = this.game.player.position;
-    const distPNS = Math.hypot(pPos.x - -225.0, pPos.z - -163.5);
-    if (distPNS < 5.8 && this.payNSprayCooldown <= 0) {
+    const distPNS = Math.hypot(pPos.x - PAY_N_SPRAY.bayX, pPos.z - PAY_N_SPRAY.bayZ);
+    if (distPNS < 5.5 && this.payNSprayCooldown <= 0) {
       const car = this.game.player.currentVehicle || this.game.playerCar;
       const hadHeat = this.game.police.wantedLevel > 0;
       const neededRepair = car && car.health < car.maxHealth;
@@ -314,6 +515,7 @@ export class MissionManager {
         this.payNSprayCooldown = 8.0;
         if (car) car.health = car.maxHealth;
         this.game.police.clearPolice();
+        if (this.game.cityGen) this.game.cityGen.triggerPayNSpray();
         this.game.audio.play('carChirp', 1.0);
         this.game.hud.showActionPrompt("PAY 'N' SPRAY: VEHICLE REPAIRED & WANTED LEVEL CLEARED!");
       }
@@ -349,7 +551,7 @@ export class MissionManager {
       }
 
       // Keep 3D marker synced if waypoint moved (e.g. moving car in Mission 1 Step 0)
-      if (this.activeMission && this.activeMission.waypoint) {
+      if (this.activeMission && this.activeMission.waypoint && !this.activeMission.waypoint.hideMarker) {
         const wp = this.activeMission.waypoint;
         const gy = this.game.layout.getGroundHeight(wp.x, wp.z);
         this.marker.group.position.set(wp.x, gy, wp.z);

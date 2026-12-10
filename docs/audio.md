@@ -78,20 +78,20 @@ graph TD
 
 ---
 
-## Procedural In-Car Radio Stations
+## Live In-Car Radio System (SomaFM + Radio-Browser API + Synth Fallback)
 
-The in-game radio can be toggled via `[Q]` when inside any vehicle:
-
-1. **Flash FM 102.9 (Synthwave)**:
-   - 120 BPM retro chord progressions (Am $\rightarrow$ F $\rightarrow$ C $\rightarrow$ G) using sawtooth plucks.
-   - Lowpass filter sweep ($1,400\text{ Hz} \rightarrow 300\text{ Hz}$).
-   - 4-on-the-floor bass kick generator.
-2. **Vice Wave 98.4 (Chillwave)**:
-   - 95 BPM ambient sine pad chords with gentle envelope release.
-3. **Leonida Trap 105.1 (808 Trap)**:
-   - 130 BPM sub-bass 808 pitch slides ($55\text{ Hz}$ to $82\text{ Hz}$).
-4. **Radio Off**:
-   - Mutes background station playback.
+The in-game vehicle radio behaves like classic GTA:
+- **Auto-On / Auto-Off**: Silent on foot; automatically turns on with an FM tuning static crackle when entering any vehicle (`RadioWheel.onEnterVehicle`) and immediately shuts off when exiting, ejecting, dying (`WASTED`), pausing, or during cutscenes.
+- **Per-Vehicle Station Memory**: Each vehicle remembers its own `radioStationIndex` (fresh traffic/parked cars pick a random station; police cruisers default to `RADIO OFF`).
+- **Channel Cycling (`[Q]`)**: Pressing `[Q]` plays a procedural FM static tuning burst (`playRadioStatic`) and cycles across 6 live HTTPS internet radio stations plus `RADIO OFF`:
+  1. **FLASH FM 102.9** — 80s Synthwave & Outrun (Nightride FM / SomaFM Underground 80s + Radio-Browser `synthwave` backup)
+  2. **VICE WAVE 98.4** — Chillwave & Sunset Grooves (SomaFM Groove Salad / Vaporwaves)
+  3. **LEONIDA HEAT 105.1** — Hip-Hop, Trap & Future Beats (SomaFM Fluid / Beat Blender + Radio-Browser `hiphop` backup)
+  4. **V-ROCK 106.7** — Hard Rock & Heavy Metal (SomaFM Metal Detector / BAGeL + Radio-Browser `rock` backup)
+  5. **VICE SOUL 94.2** — Classic 70s Soul & Funk (SomaFM Seven Inch Soul / Lush)
+  6. **CYBER FM 107.9** — Electronic & Night Drive (SomaFM DEF CON Radio / Space Station)
+  7. **RADIO OFF** — Mutes stream and procedural synth.
+- **Zero-Lag Procedural Fallback**: If the player is offline or a live stream takes >3.5s to buffer, the built-in procedural Web Audio synth (`Flash FM` / `Vice Wave` / `Leonida Trap`) seamlessly fills in and fades back out the moment the live stream begins playing.
 
 ---
 
@@ -106,6 +106,7 @@ The in-game radio can be toggled via `[Q]` when inside any vehicle:
 | **Dual-Tone Horn & Siren** | 440/350Hz horn, 650/950Hz siren with distance gain | Implemented in [`AudioManager.js#L347-L510`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/AudioManager.js#L347-L510) | ✅ Implemented |
 | **Crash Crunch & Metal Crumple** | WaveShaper distorted triangle + metallic resonance | Implemented in [`AudioManager.js#L403-L490`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/AudioManager.js#L403-L490) | ✅ Implemented |
 | **3 Procedural Radio Stations** | Flash FM (Synthwave), Vice Wave (Chillwave), Leonida Trap | Implemented in [`AudioManager.js#L550-L640`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/AudioManager.js#L550-L640) | ✅ Implemented |
+| **Pedestrian Voice Cuts & Grunts** | Real voice audio cuts in `public/audio/voice/` + vocal formant grunt synth | Implemented in [`AudioManager.js#L530-L560`](file:///d:/My%20Side%20Projects/GTA%20online/src/core/AudioManager.js#L530-L560) and [`PedestrianVoices.js`](file:///d:/My%20Side%20Projects/GTA%20online/src/entities/PedestrianVoices.js) | ✅ Implemented |
 | **3D Web Audio Spatialization** | PannerNode 3D positional coordinates | Audio uses manual distance-to-gain attenuation formula | ⚠️ Diff (Manual attenuation) |
 | **Footstep Sound Synthesizer** | Asphalt / sidewalk footstep audio | Humanoid movement is currently silent on foot | ❌ Not implemented |
 | **Vehicle Mechanical SFX** | Door opens/slams, starter ignition click | Transitions are currently silent | ❌ Not implemented |

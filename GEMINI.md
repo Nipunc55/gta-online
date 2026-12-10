@@ -2,7 +2,9 @@
 
 - **Developer & AI Agent Documentation**: See the [docs/](file:///d:/My%20Side%20Projects/GTA%20online/docs/README.md) directory for modular technical specifications across all game systems:
   - [Character & Traversal](file:///d:/My%20Side%20Projects/GTA%20online/docs/character.md)
+  - [Blender MCP & 3D Asset Pipeline (1-Draw-Call NPCs, Shared Animations & Vehicles)](file:///d:/My%20Side%20Projects/GTA%20online/docs/blender_pipeline.md)
   - [Vehicle Physics & Driving](file:///d:/My%20Side%20Projects/GTA%20online/docs/vehicles.md)
+  - [Public Bus Transit System (Vice-Dale Metro Mule & Dashound)](file:///d:/My%20Side%20Projects/GTA%20online/docs/bus_transit.md)
   - [Combat & Weapons](file:///d:/My%20Side%20Projects/GTA%20online/docs/weapons.md)
   - [Living City NPCs & Pedestrian AI](file:///d:/My%20Side%20Projects/GTA%20online/docs/npc.md)
   - [Police Pursuit & Wanted Level](file:///d:/My%20Side%20Projects/GTA%20online/docs/police.md)
@@ -11,5 +13,15 @@
   - [Missions & Economy](file:///d:/My%20Side%20Projects/GTA%20online/docs/missions.md)
   - [Audio Synthesis Engine](file:///d:/My%20Side%20Projects/GTA%20online/docs/audio.md)
   - [UI, HUD & Controls](file:///d:/My%20Side%20Projects/GTA%20online/docs/ui.md)
+  - [QA & Performance Verification Workflow](file:///d:/My%20Side%20Projects/GTA%20online/docs/qa_and_perf_workflow.md)
+  - [Automated Video Reel, Sinhala Subtitles & TikTok Upload Pipeline](file:///d:/My%20Side%20Projects/GTA%20online/docs/video_reel_pipeline.md)
+  - [GTA V Feature Backlog (Future Mechanics for AI Agents)](file:///d:/My%20Side%20Projects/GTA%20online/docs/gta_v_feature_backlog.md)
+- **Post-Feature QA & Performance Summary Rule**: Follow [docs/qa_and_perf_workflow.md](file:///d:/My%20Side%20Projects/GTA%20online/docs/qa_and_perf_workflow.md) after every feature implementation or user test run. Read the latest `logs/perf/` and `logs/qa/` summaries (when a browser session has been captured) and always include a concise **System Performance & Feature Health Summary** covering build status, FPS / draw-call / triangle deltas, Traffic/Bus/NPC QA verdicts & anomalies, and any regressions or next fixes.
 - **Architecture Overview**: See [ARCHITECTURE.md](file:///d:/My%20Side%20Projects/GTA%20online/ARCHITECTURE.md) for the codebase breakdown, coordinate conventions, and module graph.
+- **Custom Blender Vehicle Detail Standard**: All future custom Blender vehicles must match the detail level, mechanical/interior/exterior accessories, 1-draw-call vertex-color setup, and wheel/paint-zone conventions of [`blender/scripts/build_offroad_jeep.py`](file:///d:/My%20Side%20Projects/GTA%20online/blender/scripts/build_offroad_jeep.py) (`jeep_offroad.glb` benchmark in [docs/blender_pipeline.md](file:///d:/My%20Side%20Projects/GTA%20online/docs/blender_pipeline.md)).
+- **Video Captions & Reel Timelines**: See [VIDEO_CAPTIONS.md](file:///d:/My%20Side%20Projects/GTA%20online/VIDEO_CAPTIONS.md) for daily devlog video caption scripts. **Always update `VIDEO_CAPTIONS.md` after implementing each feature or change with fresh timestamp captions and reel hooks.**
+  - **Proven TikTok Caption Techniques**:
+    - *On-screen video captions*: Keep `VIDEO_CAPTIONS.md` clean ASCII (no emojis) so text never garbles in video editors, and include both ~20s short-form and 2-minute extended (`0:00 - 2:00`) timestamped breakdowns.
+    - *Post descriptions*: Use natural **Sinhala** captions mixed with familiar English dev/game terms (e.g., `Browser එකේම හදන අපේ GTA ගේම් එකේ Day X!`), punchy hooks (classic GTA/Vice City nostalgia, 60 FPS, persistent save), and combined local + global hashtags (`#srilanka #sinhala #vibecoding #gta #vicecity #threejs #javascript #gamedev #indiedev`) — proven to drive higher views and likes.
+    - *Upload workflow*: Stage `.mp4` files in `browser_sandbox/uploads/` and use the built-in `browser` subagent for TikTok Studio uploads.
 - **Legacy Backup**: The initial prototype is archived in `legacy_v1/` for reference.

@@ -2,11 +2,18 @@ import * as THREE from 'three';
 import { GameRenderer } from './core/Renderer.js';
 import { CameraController } from './core/CameraController.js';
 import { CutsceneDirector } from './core/CutsceneDirector.js';
+import { ReelRecorder } from './core/ReelRecorder.js';
 import { InputManager } from './core/InputManager.js';
 import { AudioManager } from './core/AudioManager.js';
 import { EventBus } from './core/EventBus.js';
 
-import { CityLayout } from './world/CityLayout.js';
+import { CityLayout, CARTEL_ISLAND } from './world/CityLayout.js';
+import { CartelIsland } from './world/CartelIsland.js';
+import { BridgeGenerator } from './world/BridgeGenerator.js';
+import { MapRenderer } from './world/MapRenderer.js';
+import { AirportTrafficSystem } from './world/AirportTrafficSystem.js';
+import { TrainSystem } from './world/TrainSystem.js';
+import { CartelSystem } from './entities/CartelSystem.js';
 import { StaticColliders } from './world/Collision.js';
 import { Props } from './world/Props.js';
 import { CityGenerator } from './world/CityGenerator.js';
@@ -19,6 +26,7 @@ import { Vehicle } from './entities/Vehicle.js';
 import { TrafficSystem } from './entities/TrafficSystem.js';
 import { PedestrianSystem } from './entities/PedestrianSystem.js';
 import { PoliceSystem } from './entities/PoliceSystem.js';
+import { RomanceSystem } from './entities/RomanceSystem.js';
 
 import { ImpactEffects } from './combat/ImpactEffects.js';
 import { WeaponSystem } from './combat/WeaponSystem.js';
@@ -47,9 +55,10 @@ class Game {
     this.props = new Props(this.scene, this.colliders);
     this.cityGen = new CityGenerator(this.scene, this.layout, this.colliders, this.props);
     this.props.build();
+    this.bridge = new BridgeGenerator(this.scene, this.layout, this.colliders);
     this.skyAndLighting = new SkyAndLighting(this.scene);
     // Skyline polish: blinking aviation beacons (1 draw call) + distant hills (1 draw call)
-    this.beacons = new SkylineBeacons(this.scene, this.cityGen.beaconSpots);
+    this.beacons = new SkylineBeacons(this.scene, [...this.cityGen.beaconSpots, ...this.bridge.beaconSpots]);
     this.mountains = new DistantMountains(this.scene);
     this._viewportH = new THREE.Vector2();
 
@@ -130,9 +139,17 @@ class Game {
 
     // UI, Cutscene Director & Story Mission Manager
     this.hud = new HUD(this.player, this.police, this.weapons, this.layout);
+    this.mapRenderer = new MapRenderer(this);
+    this.hud.setMapRenderer(this.mapRenderer);
+    this.airportTraffic = new AirportTrafficSystem(this);
+    this.train = new TrainSystem(this);
+    this.weapons.setTrain(this.train);
+    this.hud.setTrain(this.train);
     this.speedometer = new Speedometer();
     this.radioWheel = new RadioWheel(this.audio);
     this.cutscene = new CutsceneDirector(this);
+    this.romance = new RomanceSystem(this);
+    this.reelRecorder = new ReelRecorder(this.renderer.renderer.domElement);
     this.missions = new MissionManager(this);
 
     this.isRunning = false;
@@ -146,10 +163,23 @@ class Game {
     // Stage initial preview frame at Precinct 04 behind the start screen
     this.player.position.set(-135.0, 0.15, -166.2);
     this.player.mesh.position.copy(this.player.position);
+    this.cityGen.updateIslandCulling(this.player.position.x);
     this.camera.position.set(-148.0, 14.0, -188.0);
     this.camera.lookAt(-135.0, 5.5, -158.0);
     this.skyAndLighting.update(0.016, this.player.position);
     this.renderer.render(this.scene, this.camera);
+    window.__game = this;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const reelName = urlParams.get('reel');
+    if (reelName) {
+      this.startReelMode(reelName);
+    }
+  }
+
+  setBridgeOpen(open) {
+    this.layout.setBridgeOpen(open);
+    if (this.bridge) this.bridge.setBridgeOpen(open);
   }
 
   bindEvents() {
@@ -250,6 +280,126 @@ class Game {
       const safe = String(data.text).replace(/[<>&"']/g, '');
       this.hud.pushMultiplayerFeed(`💬 <b style="color:${peer.colorCss}">${data.name}:</b> ${safe}`, peer.colorCss);
     });
+  }
+
+  startReelMode(reelName) {
+    const startScreen = document.getElementById('start-screen');
+    if (startScreen) startScreen.style.display = 'none';
+    const hudEl = document.getElementById('hud-overlay');
+    if (hudEl) hudEl.style.opacity = '0';
+
+    this.gameMode = 'story';
+    this.pedestrians.setMultiplayerMode(false);
+    this.missions.stopAllMissions();
+    this.isRunning = true;
+    this.clock.start();
+
+    window.__REEL_DONE__ = false;
+    window.__REEL_RESULT__ = null;
+    window.__REEL_READY__ = false;
+
+    if (reelName === 'malibu_date') {
+      this.reelRecorder.start(60);
+      let reelTimer = null;
+      const stepReel = (dt = 1 / 60) => {
+        if (!this.cutscene.isPlaying) {
+          if (reelTimer) clearInterval(reelTimer);
+          return;
+        }
+        this.layout.update(dt);
+        this.props.updateTrafficLights((axis) => this.layout.getLightState(axis));
+        this.props.updateNightLights(this.skyAndLighting.isNight, this.skyAndLighting.nightFactor);
+        this.cityGen.updateNightLights(this.skyAndLighting.nightFactor);
+        this.renderer.renderer.getDrawingBufferSize(this._viewportH);
+        this.beacons.update(this.skyAndLighting.time, this.skyAndLighting.nightFactor, this._viewportH.y);
+        this.cutscene.update(dt);
+        if (this.romance) this.romance.updateHearts(dt);
+        const focusPos = this.player.position;
+        this.props.update(dt, focusPos, this.skyAndLighting.isNight, this.skyAndLighting.nightFactor);
+        this.effects.update(dt);
+        this.skyAndLighting.update(dt, focusPos);
+        this.renderer.render(this.scene, this.camera);
+      };
+
+      this.cutscene.playMalibuRomanceReel(async () => {
+        if (reelTimer) clearInterval(reelTimer);
+        await this.reelRecorder.stop('malibu_date_raw.webm', !window.__REEL_HEADLESS__);
+        window.__REEL_DONE__ = true;
+      }, { hideOverlay: true });
+
+      window.__stepReel = stepReel;
+      window.__stopReelTimer = () => {
+        if (reelTimer) {
+          clearInterval(reelTimer);
+          reelTimer = null;
+        }
+      };
+
+      stepReel();
+      window.__REEL_READY__ = true;
+      reelTimer = setInterval(stepReel, 1000 / 60);
+    } else if (reelName === 'cartel_island') {
+      if (!this.cartelIsland) {
+        this.cartelIsland = new CartelIsland(this.scene, this.layout, this.colliders, this);
+      }
+      if (!this.cartelSystem) {
+        this.cartelSystem = new CartelSystem(this);
+      }
+      this.cartelSystem.introCutscenePlayed = true;
+
+      this.player.position.set(CARTEL_ISLAND.cx, 9.2, CARTEL_ISLAND.cz - 36);
+      this.player.mesh.position.copy(this.player.position);
+      this.player.mesh.visible = false;
+
+      const islandFocus = new THREE.Vector3(CARTEL_ISLAND.cx, 15, CARTEL_ISLAND.cz);
+      let reelTimer = null;
+
+      const bootTimer = setInterval(() => {
+        this.cartelIsland.update(islandFocus, 0.016);
+        const ready =
+          this.cartelIsland.detailState === 'loaded' &&
+          this.cartelIsland.heightmap &&
+          this.cartelIsland.manifest &&
+          this.cartelIsland.hqManifest &&
+          this.cartelIsland.jungleManifest;
+        if (!ready) return;
+
+        clearInterval(bootTimer);
+        if (!this.cartelSystem.isActive) {
+          this.cartelSystem.spawnCartel();
+        }
+
+        const stepReel = (dt = 1 / 30) => {
+          if (!this.cutscene.isPlaying) {
+            if (reelTimer) clearInterval(reelTimer);
+            return;
+          }
+          this.cartelIsland.update(islandFocus, dt);
+          this.cutscene.update(dt);
+          this.props.update(dt, islandFocus, this.skyAndLighting.isNight, this.skyAndLighting.nightFactor);
+          this.effects.update(dt);
+          this.skyAndLighting.update(dt, islandFocus);
+          this.renderer.render(this.scene, this.camera);
+        };
+
+        this.cutscene.playCartelIslandReel(() => {
+          if (reelTimer) clearInterval(reelTimer);
+          window.__REEL_DONE__ = true;
+        }, { hideOverlay: true });
+
+        window.__stepReel = stepReel;
+        window.__stopReelTimer = () => {
+          if (reelTimer) {
+            clearInterval(reelTimer);
+            reelTimer = null;
+          }
+        };
+
+        stepReel(0);
+        window.__REEL_READY__ = true;
+        reelTimer = setInterval(() => stepReel(1 / 60), 1000 / 60);
+      }, 100);
+    }
   }
 
   initUIEvents() {
@@ -464,11 +614,22 @@ class Game {
 
     if (this.input.wasKeyJustPressed('KeyF')) {
       if (this.player.inVehicle && this.player.currentVehicle) {
-        this.player.exitVehicle();
+        if (this.player.currentVehicle.isTrain && this.train) {
+          this.train.exitLocomotive(this.player);
+        } else {
+          this.player.exitVehicle();
+        }
         this.cameraController.setMode('FOOT', this.player.rotationY);
         this.speedometer.hide();
         this.audio.updateEngine(0, 0, false);
         this.audio.updateTires(0);
+      } else if (this.train && this.train.canEnterLocomotive(this.player.position)) {
+        const loco = this.train.enterLocomotive(this.player);
+        if (loco) {
+          this.cameraController.setMode('AIRCRAFT', loco.rotationY);
+          this.speedometer.show(loco.modelName);
+          this.hud.hideActionPrompt();
+        }
       } else {
         const targetCar = this.findClosestEnterableVehicle(4.8);
         if (targetCar) {
@@ -491,7 +652,7 @@ class Game {
       if (this.input.wasKeyJustPressed('KeyQ')) {
         this.radioWheel.cycleStation();
       }
-      if (this.input.wasKeyJustPressed('KeyE')) {
+      if (this.input.wasKeyJustPressed('KeyE') && !car.isTrain) {
         if (car.isPolice) {
           car.sirenOn = !car.sirenOn;
           this.audio.setSiren(car.sirenOn);
@@ -503,8 +664,13 @@ class Game {
         car.toggleHeadlights();
       }
       if (this.input.wasKeyJustPressed('KeyC')) {
-        const nextMode = this.cameraController.mode === 'VEHICLE' ? 'HOOD' : 'VEHICLE';
-        this.cameraController.setMode(nextMode, car.rotationY);
+        if (car.isTrain) {
+          const nextMode = this.cameraController.mode === 'AIRCRAFT' ? 'VEHICLE' : 'AIRCRAFT';
+          this.cameraController.setMode(nextMode, car.rotationY);
+        } else {
+          const nextMode = this.cameraController.mode === 'VEHICLE' ? 'HOOD' : 'VEHICLE';
+          this.cameraController.setMode(nextMode, car.rotationY);
+        }
       }
     }
   }
@@ -528,7 +694,16 @@ class Game {
     }
 
     if (this.player.inVehicle && this.player.currentVehicle) {
-      this.hud.showActionPrompt('PRESS [F] TO EXIT VEHICLE');
+      if (this.player.currentVehicle.isTrain) {
+        this.hud.showActionPrompt('PRESS [F] TO EXIT LOCOMOTIVE | [W/S] THROTTLE | [SPACE] BRAKE | [E] HORN');
+      } else {
+        this.hud.showActionPrompt('PRESS [F] TO EXIT VEHICLE');
+      }
+      return;
+    }
+
+    if (this.train && this.train.canEnterLocomotive(this.player.position)) {
+      this.hud.showActionPrompt('PRESS [F] TO HIJACK GO LOCO FREIGHT TRAIN');
       return;
     }
 
@@ -536,6 +711,8 @@ class Game {
     if (nearest) {
       const action = nearest.driver ? 'HIJACK' : 'ENTER';
       this.hud.showActionPrompt(`PRESS [F] TO ${action} ${nearest.modelName}`);
+    } else if (this.train && this.train.toastTimer > 0) {
+      this.hud.showActionPrompt(this.train.toastMessage);
     } else {
       this.hud.hideActionPrompt();
     }
@@ -559,6 +736,7 @@ class Game {
       }
     }
     this.layout.update(dt);
+    if (this.bridge) this.bridge.update(this.skyAndLighting.time);
     this.props.updateTrafficLights((axis) => this.layout.getLightState(axis));
     this.props.updateNightLights(this.skyAndLighting.isNight, this.skyAndLighting.nightFactor);
     this.cityGen.updateNightLights(this.skyAndLighting.nightFactor);
@@ -569,7 +747,10 @@ class Game {
     if (this.gameMode === 'story' && this.cutscene && this.cutscene.isPlaying) {
       this.input.consumeMouseDelta();
       this.cutscene.update(dt);
+      if (this.romance) this.romance.updateHearts(dt);
       const focusPos = this.player.position;
+      this.cityGen.updateIslandCulling(Math.min(focusPos.x, this.camera.position.x));
+      this.cityGen.update(dt, focusPos);
       this.props.update(dt, focusPos, this.skyAndLighting.isNight, this.skyAndLighting.nightFactor);
       this.effects.update(dt);
       this.skyAndLighting.update(dt, focusPos);
@@ -608,13 +789,20 @@ class Game {
       allCars[i].updateAutoHeadlights(isNight);
     }
 
+    // 4b. Go Loco Freight Train Consist (kinematics, rideable decks, juggernaut hits & derailment)
+    if (this.train) {
+      this.train.update(dt, this.player, allCars, this.pedestrians, this.effects, isNight, this.input);
+    }
+
     // 5. Update Player or Player-driven Vehicle
     if (this.player.inVehicle && this.player.currentVehicle) {
       const car = this.player.currentVehicle;
-      car.updatePlayer(dt, this.input, this.effects);
+      if (!car.isTrain) {
+        car.updatePlayer(dt, this.input, this.effects);
+      }
       this.player.update(dt, this.input, this.cameraController.yaw, this.cameraController.pitch);
       this.speedometer.update(car);
-      this.cameraController.update(dt, car.position, car.rotationY, car.speed);
+      this.cameraController.update(dt, car.position, car.rotationY, car.speed, car.isTrain ? 16.5 : 0);
     } else {
       this.player.update(dt, this.input, this.cameraController.yaw, this.cameraController.pitch);
       this.cameraController.setAiming(this.player.isAiming);
@@ -632,6 +820,15 @@ class Game {
 
     // 7. Traffic, Pedestrians, Police, Props & Vehicle-to-Vehicle Collisions
     const focusPos = this.player.position;
+    const island2Visible = this.cityGen.updateIslandCulling(Math.min(focusPos.x, this.camera.position.x));
+    this.cityGen.update(dt, focusPos);
+    if (island2Visible && this.cityGen.propsIsland2) {
+      this.cityGen.propsIsland2.updateNightLights(this.skyAndLighting.isNight, this.skyAndLighting.nightFactor);
+      this.cityGen.propsIsland2.update(dt, focusPos, this.skyAndLighting.isNight, this.skyAndLighting.nightFactor);
+    }
+    if (this.airportTraffic) {
+      this.airportTraffic.update(dt);
+    }
     this.props.update(dt, focusPos, this.skyAndLighting.isNight, this.skyAndLighting.nightFactor);
     this.traffic.update(dt, focusPos, allCars, this.effects);
     this.police.update(dt, this.player, this.effects, allCars);

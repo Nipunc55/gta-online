@@ -23,6 +23,8 @@ export class CameraController {
     this.currentDist = 4.2;
     this.currentSide = 0.35;
     this.currentHeight = 1.55;
+    this.actualDist = 4.2;
+    this.actualVehDist = 6.8;
     this.pivot = new THREE.Vector3();
 
     // Vehicle orbit offset relative to car heading
@@ -33,12 +35,25 @@ export class CameraController {
     this.recoilPitch = 0;
     this.recoilYaw = 0;
     this.shake = 0;
+
+    // Romance close-up orbit target
+    this.romancePos = new THREE.Vector3();
+    this.romanceBaseYaw = 0;
+    this.romanceProgress = 0;
+  }
+
+  setRomanceTarget(midPos, baseYaw, progress = 0) {
+    if (midPos) this.romancePos.copy(midPos);
+    this.romanceBaseYaw = baseYaw;
+    this.romanceProgress = clamp(progress, 0, 1);
   }
 
   setMode(mode, snapYaw = null) {
     this.mode = mode;
     if (snapYaw !== null) this.yaw = snapYaw;
     this.orbitOffsetYaw = 0;
+    this.actualDist = this.currentDist;
+    this.actualVehDist = 6.8;
   }
 
   setAiming(aim) {
@@ -61,13 +76,13 @@ export class CameraController {
     this.mouseIdleTimer = 0;
     if (this.mode === 'FOOT') {
       this.yaw -= dx * this.sensitivity;
-    } else {
+    } else if (this.mode !== 'ROMANCE') {
       this.orbitOffsetYaw -= dx * this.sensitivity;
     }
     this.pitch = clamp(this.pitch + dy * this.sensitivity, this.minPitch, this.maxPitch);
   }
 
-  update(dt, targetPos, targetHeading = 0, speed = 0) {
+  update(dt, targetPos, targetHeading = 0, speed = 0, customDist = 0) {
     this.mouseIdleTimer += dt;
     this.shake = Math.max(0, this.shake - dt * 2.8);
 
@@ -101,11 +116,21 @@ export class CameraController {
       const backY = Math.sin(this.pitch);
       const backZ = Math.cos(this.yaw) * Math.cos(this.pitch);
 
-      let dist = this.currentDist;
+      let wantedDist = this.currentDist;
       if (this.colliders) {
-        const hit = this.colliders.raycast(ox, oy, oz, backX, backY, backZ, dist + 0.3);
-        if (hit && hit.t < dist + 0.3) dist = Math.max(0.5, hit.t - 0.3);
+        const hit = this.colliders.raycast(ox, oy, oz, backX, backY, backZ, wantedDist + 0.3, 'prop');
+        if (hit && hit.t < wantedDist + 0.3) {
+          wantedDist = Math.max(1.0, hit.t - 0.25);
+        }
       }
+
+      if (this.actualDist === undefined) this.actualDist = wantedDist;
+      if (wantedDist < this.actualDist) {
+        this.actualDist = wantedDist;
+      } else {
+        this.actualDist = lerp(this.actualDist, wantedDist, damp(8, dt));
+      }
+      const dist = this.actualDist;
 
       const cx = ox + backX * dist + shakeVec.x;
       const cy = Math.max(targetPos.y + 0.35, oy + backY * dist) + shakeVec.y;
@@ -143,11 +168,21 @@ export class CameraController {
       const backY = Math.sin(this.pitch);
       const backZ = Math.cos(totalYaw) * Math.cos(this.pitch);
 
-      let dist = distTarget;
+      let wantedDist = distTarget;
       if (this.colliders) {
-        const hit = this.colliders.raycast(this.pivot.x, this.pivot.y, this.pivot.z, backX, backY, backZ, dist + 0.4);
-        if (hit && hit.t < dist + 0.4) dist = Math.max(1.8, hit.t - 0.4);
+        const hit = this.colliders.raycast(this.pivot.x, this.pivot.y, this.pivot.z, backX, backY, backZ, wantedDist + 0.4, 'prop');
+        if (hit && hit.t < wantedDist + 0.4) {
+          wantedDist = Math.max(2.0, hit.t - 0.35);
+        }
       }
+
+      if (this.actualVehDist === undefined) this.actualVehDist = wantedDist;
+      if (wantedDist < this.actualVehDist) {
+        this.actualVehDist = wantedDist;
+      } else {
+        this.actualVehDist = lerp(this.actualVehDist, wantedDist, damp(7, dt));
+      }
+      const dist = this.actualVehDist;
 
       const cx = this.pivot.x + backX * dist + shakeVec.x;
       const cy = Math.max(targetPos.y + 0.6, targetPos.y + heightTarget + backY * dist * 0.65) + shakeVec.y;
@@ -164,6 +199,84 @@ export class CameraController {
 
       const targetFov = 65 + speedFactor * 15;
       this.camera.fov = lerp(this.camera.fov, targetFov, damp(6, dt));
+      this.camera.updateProjectionMatrix();
+
+    } else if (this.mode === 'AIRCRAFT') {
+      if (this.mouseIdleTimer > 1.4 && Math.abs(speed) > 1.5) {
+        this.orbitOffsetYaw = lerpAngle(this.orbitOffsetYaw, 0, damp(3.0, dt));
+        this.pitch = lerp(this.pitch, 0.18, damp(2.5, dt));
+      }
+      const desiredYaw = targetHeading + (speed < -2 ? Math.PI : 0);
+      this.yaw = lerpAngle(this.yaw, desiredYaw, damp(4.5, dt));
+      const totalYaw = this.yaw + this.orbitOffsetYaw;
+
+      const speedFactor = clamp(Math.abs(speed) / 80, 0, 1);
+      const baseDist = customDist > 0 ? customDist : 13.5;
+      const distTarget = baseDist + speedFactor * (baseDist * 0.3);
+      const heightTarget = (baseDist * 0.24) + speedFactor * 0.9;
+
+      this.pivot.set(targetPos.x, targetPos.y + 1.8, targetPos.z);
+
+      const backX = Math.sin(totalYaw) * Math.cos(this.pitch);
+      const backY = Math.sin(this.pitch);
+      const backZ = Math.cos(totalYaw) * Math.cos(this.pitch);
+
+      let wantedDist = distTarget;
+      if (this.colliders && targetPos.y < 15) {
+        const hit = this.colliders.raycast(this.pivot.x, this.pivot.y, this.pivot.z, backX, backY, backZ, wantedDist + 0.5, 'prop');
+        if (hit && hit.t < wantedDist + 0.5) {
+          wantedDist = Math.max(4.0, hit.t - 0.4);
+        }
+      }
+
+      if (this.actualVehDist === undefined) this.actualVehDist = wantedDist;
+      this.actualVehDist = lerp(this.actualVehDist, wantedDist, damp(6, dt));
+      const dist = this.actualVehDist;
+
+      const cx = this.pivot.x + backX * dist + shakeVec.x;
+      const cy = Math.max(targetPos.y + 1.0, targetPos.y + heightTarget + backY * dist * 0.65) + shakeVec.y;
+      const cz = this.pivot.z + backZ * dist + shakeVec.z;
+
+      this.camera.position.lerp(new THREE.Vector3(cx, cy, cz), damp(12, dt));
+
+      const fwdX = -Math.sin(targetHeading), fwdZ = -Math.cos(targetHeading);
+      this.camera.lookAt(
+        this.pivot.x + fwdX * (4.0 + speedFactor * 4.0),
+        this.pivot.y + 0.4,
+        this.pivot.z + fwdZ * (4.0 + speedFactor * 4.0)
+      );
+
+      const targetFov = 68 + speedFactor * 16;
+      this.camera.fov = lerp(this.camera.fov, targetFov, damp(5, dt));
+      this.camera.updateProjectionMatrix();
+
+    } else if (this.mode === 'ROMANCE') {
+      const orbitYaw = this.romanceBaseYaw + this.romanceProgress * 0.96; // ~55 deg gentle arc
+      const pitch = 0.08;
+      this.pivot.set(this.romancePos.x, this.romancePos.y + 1.48, this.romancePos.z);
+
+      const backX = Math.sin(orbitYaw) * Math.cos(pitch);
+      const backY = Math.sin(pitch);
+      const backZ = Math.cos(orbitYaw) * Math.cos(pitch);
+
+      let wantedDist = 1.65;
+      if (this.colliders) {
+        const hit = this.colliders.raycast(this.pivot.x, this.pivot.y, this.pivot.z, backX, backY, backZ, wantedDist + 0.25, 'prop');
+        if (hit && hit.t < wantedDist + 0.25) {
+          wantedDist = Math.max(0.85, hit.t - 0.22);
+        }
+      }
+      this.actualDist = lerp(this.actualDist ?? wantedDist, wantedDist, damp(10, dt));
+
+      const targetCam = new THREE.Vector3(
+        this.pivot.x + backX * this.actualDist + shakeVec.x,
+        this.pivot.y + backY * this.actualDist + shakeVec.y,
+        this.pivot.z + backZ * this.actualDist + shakeVec.z
+      );
+      this.camera.position.lerp(targetCam, damp(10, dt));
+      this.camera.lookAt(this.pivot.x, this.pivot.y + 0.04, this.pivot.z);
+
+      this.camera.fov = lerp(this.camera.fov, 46, damp(8, dt));
       this.camera.updateProjectionMatrix();
 
     } else if (this.mode === 'HOOD') {
