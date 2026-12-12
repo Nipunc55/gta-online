@@ -82,14 +82,20 @@
 
     <!-- HUD Overlay -->
     <div id="hud-overlay">
-      <!-- Top Right: Wanted Stars, Money, Weapon -->
+      <!-- Top Right: FPS Pill, Wanted Stars, Money, Weapon -->
       <div class="hud-top-right">
-        <div class="wanted-container" id="wanted-container">
-          <span class="wanted-star" data-star="1">★</span>
-          <span class="wanted-star" data-star="2">★</span>
-          <span class="wanted-star" data-star="3">★</span>
-          <span class="wanted-star" data-star="4">★</span>
-          <span class="wanted-star" data-star="5">★</span>
+        <div class="hud-top-right-row">
+          <button type="button" class="fps-badge" id="fps-badge" aria-label="Toggle FPS details" title="Tap to toggle frame time & draw calls">
+            <span class="fps-dot" id="fps-dot"></span>
+            <span class="fps-text" id="fps-text">-- FPS</span>
+          </button>
+          <div class="wanted-container" id="wanted-container">
+            <span class="wanted-star" data-star="1">★</span>
+            <span class="wanted-star" data-star="2">★</span>
+            <span class="wanted-star" data-star="3">★</span>
+            <span class="wanted-star" data-star="4">★</span>
+            <span class="wanted-star" data-star="5">★</span>
+          </div>
         </div>
         <div class="cash-display" id="cash-display">$1,250,480</div>
         <div class="weapon-hud" id="weapon-hud">
@@ -256,6 +262,11 @@
             <option value="on">On (Mobile UI)</option>
             <option value="off">Off (Desktop)</option>
           </select>
+          <label for="fps-counter-select">FPS: </label>
+          <select id="fps-counter-select">
+            <option value="on" selected>On</option>
+            <option value="off">Off</option>
+          </select>
         </div>
       </div>
     </div>
@@ -296,6 +307,11 @@
           <label for="pause-touch-select">Touch UI:</label>
           <select id="pause-touch-select">
             <option value="auto">Auto</option>
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
+          <label for="pause-fps-select">FPS:</label>
+          <select id="pause-fps-select">
             <option value="on">On</option>
             <option value="off">Off</option>
           </select>

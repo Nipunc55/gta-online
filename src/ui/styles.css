@@ -124,6 +124,43 @@ body, html {
   transition: top 0.18s ease;
 }
 
+.hud-top-right-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.fps-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(10, 12, 24, 0.72);
+  backdrop-filter: blur(6px);
+  color: #f8fafc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.4px;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.fps-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+  flex-shrink: 0;
+}
+
 .wanted-container {
   display: flex;
   gap: 4px;
@@ -682,6 +719,7 @@ body, html {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -2411,6 +2449,21 @@ body.mobile-mode .hud-top-right {
   top: calc(6px + env(safe-area-inset-top, 0px) + var(--dev-stats-offset-y, 0px));
   right: max(12px, env(safe-area-inset-right, 12px));
   gap: 3px;
+}
+
+body.mobile-mode .hud-top-right-row {
+  gap: 5px;
+}
+
+body.mobile-mode .fps-badge {
+  padding: 2px 6px;
+  font-size: 9.5px;
+  gap: 4px;
+}
+
+body.mobile-mode .fps-dot {
+  width: 5px;
+  height: 5px;
 }
 
 body.mobile-mode .wanted-container {

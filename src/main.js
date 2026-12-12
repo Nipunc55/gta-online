@@ -643,6 +643,21 @@ class Game {
       pauseTouchSelect.addEventListener('change', (e) => syncTouchPref(e.target.value));
     }
 
+    const fpsSelect = document.getElementById('fps-counter-select');
+    const pauseFpsSelect = document.getElementById('pause-fps-select');
+    const syncFpsPref = (val) => {
+      this.hud?.setFpsVisible(val === 'on');
+    };
+    const initialFpsPref = this.hud?._fpsEnabled ? 'on' : 'off';
+    if (fpsSelect) {
+      fpsSelect.value = initialFpsPref;
+      fpsSelect.addEventListener('change', (e) => syncFpsPref(e.target.value));
+    }
+    if (pauseFpsSelect) {
+      pauseFpsSelect.value = initialFpsPref;
+      pauseFpsSelect.addEventListener('change', (e) => syncFpsPref(e.target.value));
+    }
+
     // Ensure Web Audio unlocks cleanly on mobile touch gestures
     const unlockMobileAudio = () => {
       this.audio?.init();
@@ -995,6 +1010,7 @@ class Game {
     // 11. Render frame & mobile HUD state
     this.mobileControls?.update();
     this.renderer.render(this.scene, this.camera);
+    this.hud.updateFps(performance.now(), this.renderer.renderer?.info?.render);
     this.input.resetFrame();
   }
 }

@@ -40,6 +40,130 @@ export class HUD {
     this.mpFeed = document.getElementById('mp-feed');
     this.mapRenderer = null;
     this.train = null;
+
+    this.fpsBadge = document.getElementById('fps-badge');
+    this.fpsDot = document.getElementById('fps-dot');
+    this.fpsText = document.getElementById('fps-text');
+    this._fpsEnabled = this._loadFpsPref();
+    this._fpsDetailed = false;
+    this._fpsFrames = 0;
+    this._fpsLastSampleMs = 0;
+    this._fpsLastColor = '';
+    this._fpsLastText = '';
+    this._lastFpsValue = null;
+    this._lastFrameMs = null;
+    this._lastDrawCalls = null;
+
+    if (this.fpsBadge) {
+      let handledTouch = false;
+      const toggleDetail = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this._fpsDetailed = !this._fpsDetailed;
+        this._renderFpsLabel();
+      };
+      this.fpsBadge.addEventListener('touchstart', (e) => {
+        handledTouch = true;
+        toggleDetail(e);
+      }, { passive: false });
+      this.fpsBadge.addEventListener('click', (e) => {
+        if (handledTouch) {
+          handledTouch = false;
+          return;
+        }
+        toggleDetail(e);
+      });
+    }
+    this.setFpsVisible(this._fpsEnabled, { skipSave: true });
+  }
+
+  _loadFpsPref() {
+    try {
+      const p = new URLSearchParams(window.location.search).get('fps');
+      if (p === '0' || p === 'false' || p === 'off') return false;
+      if (p === '1' || p === 'true' || p === 'on') return true;
+    } catch {
+      // Ignore malformed URL params
+    }
+    try {
+      const saved = localStorage.getItem('gta6_show_fps');
+      if (saved === 'off') return false;
+      if (saved === 'on') return true;
+    } catch {
+      // Ignore storage restrictions
+    }
+    return true;
+  }
+
+  setFpsVisible(enabled, { skipSave = false } = {}) {
+    this._fpsEnabled = Boolean(enabled);
+    if (!skipSave) {
+      try {
+        localStorage.setItem('gta6_show_fps', this._fpsEnabled ? 'on' : 'off');
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+    if (this.fpsBadge) {
+      this.fpsBadge.style.display = this._fpsEnabled ? 'inline-flex' : 'none';
+    }
+    const prefVal = this._fpsEnabled ? 'on' : 'off';
+    const startSel = document.getElementById('fps-counter-select');
+    const pauseSel = document.getElementById('pause-fps-select');
+    if (startSel && startSel.value !== prefVal) startSel.value = prefVal;
+    if (pauseSel && pauseSel.value !== prefVal) pauseSel.value = prefVal;
+
+    this._fpsFrames = 0;
+    this._fpsLastSampleMs = 0;
+  }
+
+  _renderFpsLabel() {
+    if (!this.fpsText || this._lastFpsValue === null) return;
+    const text = this._fpsDetailed
+      ? `${this._lastFpsValue} FPS • ${this._lastFrameMs}ms${this._lastDrawCalls !== null ? ` • ${this._lastDrawCalls} DC` : ''}`
+      : `${this._lastFpsValue} FPS`;
+    if (text !== this._fpsLastText) {
+      this._fpsLastText = text;
+      this.fpsText.textContent = text;
+    }
+  }
+
+  updateFps(nowMs, renderInfo = null) {
+    if (!this._fpsEnabled || !this.fpsBadge) return;
+    if (this._fpsLastSampleMs === 0) {
+      this._fpsLastSampleMs = nowMs;
+      this._fpsFrames = 1;
+      return;
+    }
+
+    const elapsed = nowMs - this._fpsLastSampleMs;
+    if (elapsed > 1500) {
+      // Reset after pause or background tab resume to avoid bogus spike
+      this._fpsLastSampleMs = nowMs;
+      this._fpsFrames = 1;
+      return;
+    }
+
+    this._fpsFrames += 1;
+    if (elapsed < 250) return;
+
+    const fps = Math.round((this._fpsFrames * 1000) / elapsed);
+    const frameMs = Math.round(elapsed / this._fpsFrames);
+    const calls = renderInfo && typeof renderInfo.calls === 'number' ? renderInfo.calls : null;
+    const color = fps >= 50 ? '#22c55e' : (fps >= 30 ? '#facc15' : '#ef4444');
+
+    this._lastFpsValue = fps;
+    this._lastFrameMs = frameMs;
+    this._lastDrawCalls = calls;
+
+    if (color !== this._fpsLastColor && this.fpsDot) {
+      this._fpsLastColor = color;
+      this.fpsDot.style.backgroundColor = color;
+    }
+    this._renderFpsLabel();
+
+    this._fpsFrames = 0;
+    this._fpsLastSampleMs = nowMs;
   }
 
   setMapRenderer(mapRenderer) {
